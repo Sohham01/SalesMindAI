@@ -15,11 +15,13 @@ from app.models.user import User
 from app.schemas.ai import (
     AssistantRequest,
     AssistantResponse,
+    CustomerHealthResponse,
     FollowUpEmailRequest,
     FollowUpEmailResponse,
     LeadScoreResponse,
     MeetingSummaryRequest,
     MeetingSummaryResponse,
+    NextActionResponse,
     SalesInsightsResponse,
 )
 from app.services.gemini import GeminiServiceError, generate_json, generate_text
@@ -166,6 +168,65 @@ def summarize_meeting(customer_id: int,
     except GeminiServiceError as error:
         raise ai_error(error)
     return result
+
+
+@router.post("/customers/{customer_id}/health", response_model=CustomerHealthResponse)
+def customer_health(customer_id: int,
+                    db: Session = Depends(get_db),
+                    current_user: User = Depends(get_current_user)):
+    customer = get_owned_customer(customer_id, db, current_user)
+    schema = {
+        "type": "object",
+        "properties": {
+            "score": {"type": "integer", "minimum": 0, "maximum": 100},
+            "label": {"type": "string", "enum": ["At Risk", "Needs Attention", "Healthy", "Strong"]},
+            "risk_factors": {"type": "array", "items": {"type": "string"}},
+            "positive_signals": {"type": "array", "items": {"type": "string"}},
+            "summary": {"type": "string"},
+        },
+        "required": ["score", "label", "risk_factors", "positive_signals", "summary"],
+    }
+    prompt = f"""You are a CRM health analyst. Assess this customer's relationship health from 0 to 100 using only the CRM data below. Consider engagement signals (notes, tasks, stage, priority). Give 1-3 risk factors, 1-3 positive signals, and a one-sentence summary.\n\nCRM DATA:\n{json.dumps(customer_context(customer, db))}"""
+    try:
+        return CustomerHealthResponse.model_validate(generate_json(prompt, schema))
+    except GeminiServiceError as error:
+        raise ai_error(error)
+
+
+@router.post("/customers/{customer_id}/next-action", response_model=NextActionResponse)
+def next_action(customer_id: int,
+                db: Session = Depends(get_db),
+                current_user: User = Depends(get_current_user)):
+    customer = get_owned_customer(customer_id, db, current_user)
+    schema = {
+        "type": "object",
+        "properties": {
+            "action": {"type": "string"},
+            "priority": {"type": "string", "enum": ["low", "medium", "high"]},
+            "reasoning": {"type": "string"},
+            "suggested_task": {"type": "string"},
+        },
+        "required": ["action", "priority", "reasoning"],
+    }
+    prompt = f"""You are a sales coach. Recommend the single best next action for this customer based only on the CRM data below. Be specific and practical. Optionally suggest a follow-up task title.\n\nCRM DATA:\n{json.dumps(customer_context(customer, db))}"""
+    try:
+        return NextActionResponse.model_validate(generate_json(prompt, schema))
+    except GeminiServiceError as error:
+        raise ai_error(error)
+
+
+@router.post("/customers/{customer_id}/assistant", response_model=AssistantResponse)
+def customer_assistant(customer_id: int,
+                       request: AssistantRequest,
+                       db: Session = Depends(get_db),
+                       current_user: User = Depends(get_current_user)):
+    customer = get_owned_customer(customer_id, db, current_user)
+    context = customer_context(customer, db)
+    prompt = f"""You are SalesMind AI's CRM assistant focused on customer {customer.name}. Answer the user's question using only the CRM data below. Do not claim to have changed data or sent messages. If the answer is unavailable, say what is missing. Be concise.\n\nUSER QUESTION:\n{request.question}\n\nCRM DATA:\n{json.dumps(context)}"""
+    try:
+        return AssistantResponse(answer=generate_text(prompt))
+    except GeminiServiceError as error:
+        raise ai_error(error)
 
 
 @router.post("/insights", response_model=SalesInsightsResponse)

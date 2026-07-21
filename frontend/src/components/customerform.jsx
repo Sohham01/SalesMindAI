@@ -9,7 +9,12 @@ import {
     MenuItem,
     Stack,
     TextField,
+    Box,
+    Typography,
+    IconButton,
+    useTheme,
 } from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
 
 const fields = [
     ["name", "Name", true],
@@ -23,13 +28,16 @@ const fields = [
 ];
 
 function CustomerForm({ open, customer, onClose, onSubmit }) {
-    const { register, handleSubmit, reset } = useForm();
+    const { register, handleSubmit, reset, formState: { errors } } = useForm();
+    const theme = useTheme();
 
     useEffect(() => {
-        reset(customer || {
-            name: "", email: "", company: "", phone: "", city: "", industry: "", source: "",
-            revenue: 0, lead_status: "New", priority: "Medium",
-        });
+        if (open) {
+            reset(customer || {
+                name: "", email: "", company: "", phone: "", city: "", industry: "", source: "",
+                revenue: 0, lead_status: "New", priority: "Medium",
+            });
+        }
     }, [customer, reset, open]);
 
     const submit = (data) => {
@@ -37,10 +45,41 @@ function CustomerForm({ open, customer, onClose, onSubmit }) {
     };
 
     return (
-        <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-            <DialogTitle>{customer ? "Edit Customer" : "Add Customer"}</DialogTitle>
+        <Dialog 
+            open={open} 
+            onClose={onClose} 
+            fullWidth 
+            maxWidth="sm"
+            PaperProps={{
+                sx: { borderRadius: 3 }
+            }}
+        >
+            <DialogTitle sx={{ 
+                display: "flex", 
+                justifyContent: "space-between", 
+                alignItems: "center",
+                pb: 2,
+                borderBottom: `1px solid ${theme.palette.divider}`
+            }}>
+                <Typography variant="h6" fontWeight={700}>
+                    {customer ? "Edit Customer" : "Add Customer"}
+                </Typography>
+                <IconButton 
+                    onClick={onClose}
+                    size="small"
+                    sx={{ 
+                        color: "text.secondary",
+                        "&:hover": { 
+                            bgcolor: "action.hover",
+                            color: "text.primary"
+                        }
+                    }}
+                >
+                    <CloseIcon />
+                </IconButton>
+            </DialogTitle>
             <DialogContent>
-                <Stack spacing={2} sx={{ pt: 1 }}>
+                <Stack spacing={2.5} sx={{ pt: 3, pb: 1 }}>
                     {fields.map(([name, label, required]) => (
                         <TextField
                             key={name}
@@ -48,24 +87,55 @@ function CustomerForm({ open, customer, onClose, onSubmit }) {
                             label={label}
                             type={name === "email" ? "email" : name === "revenue" ? "number" : "text"}
                             inputProps={name === "revenue" ? { min: 0, step: "0.01" } : undefined}
+                            error={!!errors[name]}
+                            helperText={errors[name]?.message}
                             {...register(name, { required: required ? `${label} is required` : false })}
+                            sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                         />
                     ))}
-                    <TextField select fullWidth label="Lead stage" {...register("lead_status")}>
+                    <TextField 
+                        select 
+                        fullWidth 
+                        label="Lead stage" 
+                        {...register("lead_status")}
+                        sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                    >
                         {["New", "Contacted", "Qualified", "Proposal", "Won", "Lost"].map((stage) => (
                             <MenuItem key={stage} value={stage}>{stage}</MenuItem>
                         ))}
                     </TextField>
-                    <TextField select fullWidth label="Priority" {...register("priority")}>
+                    <TextField 
+                        select 
+                        fullWidth 
+                        label="Priority" 
+                        {...register("priority")}
+                        sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                    >
                         {["Low", "Medium", "High"].map((priority) => (
                             <MenuItem key={priority} value={priority}>{priority}</MenuItem>
                         ))}
                     </TextField>
                 </Stack>
             </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button variant="contained" onClick={handleSubmit(submit)}>Save customer</Button>
+            <DialogActions sx={{ 
+                px: 3, 
+                py: 2, 
+                borderTop: `1px solid ${theme.palette.divider}`,
+                gap: 1
+            }}>
+                <Button 
+                    onClick={onClose}
+                    sx={{ borderRadius: 2, textTransform: "none" }}
+                >
+                    Cancel
+                </Button>
+                <Button 
+                    variant="contained" 
+                    onClick={handleSubmit(submit)}
+                    sx={{ borderRadius: 2, textTransform: "none", px: 3 }}
+                >
+                    Save customer
+                </Button>
             </DialogActions>
         </Dialog>
     );

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from datetime import datetime, timedelta
 
 from app.database.database import get_db
 from app.models.activity_log import ActivityLog
@@ -37,3 +38,25 @@ def get_customer_activities(customer_id: int,
         ActivityLog.user_id == current_user.id,
         ActivityLog.details.ilike(f"%'{customer.name}'%")
     ).order_by(ActivityLog.created_at.desc()).limit(limit).all()
+
+
+@router.get("/notifications/recent", response_model=list[dict])
+def get_recent_notifications(limit: int = 10,
+                             db: Session = Depends(get_db),
+                             current_user: User = Depends(get_current_user)):
+    recent_cutoff = datetime.utcnow() - timedelta(days=7)
+    activities = db.query(ActivityLog).filter(
+        ActivityLog.user_id == current_user.id,
+        ActivityLog.created_at >= recent_cutoff
+    ).order_by(ActivityLog.created_at.desc()).limit(limit).all()
+
+    notifications = []
+    for activity in activities:
+        notifications.append({
+            "id": activity.id,
+            "text": f"{activity.action}: {activity.details}" if activity.details else activity.action,
+            "time": activity.created_at.isoformat(),
+            "read": False,
+        })
+
+    return notifications

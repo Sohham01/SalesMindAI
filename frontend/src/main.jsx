@@ -1,10 +1,24 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.jsx'
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
+import App from "./App";
+import { ThemeProvider } from "./contexts/ThemeContext";
+import { SettingsProvider } from "./contexts/SettingsContext";
+import { SidebarProvider } from "./contexts/SidebarContext";
+import { ToastProvider } from "./contexts/ToastContext";
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <ThemeProvider>
+        <SettingsProvider>
+          <SidebarProvider>
+            <ToastProvider>
+              <App />
+            </ToastProvider>
+          </SidebarProvider>
+        </SettingsProvider>
+      </ThemeProvider>
+    </BrowserRouter>
+  </React.StrictMode>
+);

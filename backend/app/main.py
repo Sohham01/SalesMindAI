@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.database.database import Base, engine
+from app.database.database import Base, engine, SessionLocal
 
 from app.api.customer import router as customer_router
 from app.api.auth import router as auth_router
@@ -8,12 +8,16 @@ from app.api.task import router as task_router
 from app.api.note import router as note_router
 from app.api.activity_log import router as activity_router
 from app.api.ai import router as ai_router
+from app.api.settings import router as settings_router
+from app.api.import_export import router as import_export_router
+from app.api.analytics import router as analytics_router
 
 from app.models.customer import Customer
 from app.models.user import User
 from app.models.task import Task
 from app.models.note import Note
 from app.models.activity_log import ActivityLog
+from app.models.settings import Settings
 
 Base.metadata.create_all(bind=engine)
 
@@ -23,6 +27,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -35,6 +42,28 @@ app.include_router(task_router)
 app.include_router(note_router)
 app.include_router(activity_router)
 app.include_router(ai_router)
+app.include_router(settings_router)
+app.include_router(import_export_router)
+app.include_router(analytics_router)
+
+@app.on_event("startup")
+def startup_event():
+    db = SessionLocal()
+    try:
+        users = db.query(User).all()
+        for user in users:
+            if not user.settings_record:
+                settings = Settings(
+                    user_id=user.id,
+                    theme="system",
+                    default_task_view="list",
+                    ai_enabled="true",
+                    currency="USD",
+                )
+                db.add(settings)
+        db.commit()
+    finally:
+        db.close()
 
 @app.get("/")
 def home():

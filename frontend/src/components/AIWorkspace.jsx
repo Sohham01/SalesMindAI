@@ -12,13 +12,24 @@ import {
 } from "@mui/material";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import api from "../services/api";
+import { useSettings } from "../contexts/SettingsContext";
 
 function AIWorkspace() {
+    const { settings } = useSettings();
     const [question, setQuestion] = useState("");
     const [answer, setAnswer] = useState("");
     const [insights, setInsights] = useState([]);
     const [loading, setLoading] = useState("");
     const [error, setError] = useState("");
+
+    if (!settings.ai_enabled) {
+        return (
+            <Card><CardContent>
+                <Stack direction="row" spacing={1} alignItems="center"><AutoAwesomeIcon color="secondary" /><Typography variant="h6" fontWeight={700}>SalesMind AI</Typography></Stack>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>AI features are currently disabled. Enable them in Settings to use AI-powered insights and assistance.</Typography>
+            </CardContent></Card>
+        );
+    }
 
     const requestAi = async (action, request) => {
         setLoading(action);

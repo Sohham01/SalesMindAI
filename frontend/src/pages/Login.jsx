@@ -7,8 +7,13 @@ import {
     Typography,
     Link,
     Alert,
+    InputAdornment,
+    Stack,
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
+import EmailIcon from "@mui/icons-material/Email";
+import LockIcon from "@mui/icons-material/Lock";
+import PersonIcon from "@mui/icons-material/Person";
 import api from "../services/api";
 
 function Login() {
@@ -73,98 +78,131 @@ function Login() {
                 display: "flex",
                 justifyContent: "center",
                 alignItems: "center",
-                height: "100vh",
-                backgroundColor: "#f5f7fb",
+                minHeight: "100vh",
+                bgcolor: "background.default",
+                p: 2,
             }}
         >
             <Paper
-                elevation={6}
+                elevation={3}
                 sx={{
-                    p: 4,
-                    width: 400,
-                    borderRadius: 2,
+                    p: { xs: 3, sm: 4 },
+                    width: "100%",
+                    maxWidth: 420,
+                    borderRadius: 3,
                 }}
             >
-                <Typography
-                    variant="h4"
-                    align="center"
-                    color="primary"
-                    fontWeight="bold"
-                    gutterBottom
-                >
-                    SalesMind AI
-                </Typography>
-
-                <Typography
-                    variant="body2"
-                    align="center"
-                    color="textSecondary"
-                    sx={{ mb: 3 }}
-                >
-                    {isRegister
-                        ? "Create a new account to get started"
-                        : "Sign in to access your CRM dashboard"}
-                </Typography>
+                <Box sx={{ textAlign: "center", mb: 3 }}>
+                    <Typography
+                        variant="h4"
+                        color="primary"
+                        fontWeight={800}
+                        sx={{ mb: 0.5 }}
+                    >
+                        SalesMind AI
+                    </Typography>
+                    <Typography
+                        variant="body2"
+                        color="text.secondary"
+                    >
+                        {isRegister
+                            ? "Create a new account to get started"
+                            : "Sign in to access your CRM dashboard"}
+                    </Typography>
+                </Box>
 
                 {errorMsg && (
-                    <Alert severity="error" sx={{ mb: 2 }}>
+                    <Alert severity="error" sx={{ mb: 2.5, borderRadius: 2 }}>
                         {errorMsg}
                     </Alert>
                 )}
 
                 {successMsg && (
-                    <Alert severity="success" sx={{ mb: 2 }}>
+                    <Alert severity="success" sx={{ mb: 2.5, borderRadius: 2 }}>
                         {successMsg}
                     </Alert>
                 )}
 
                 <form onSubmit={handleSubmit}>
-                    <TextField
-                        label="Username"
-                        fullWidth
-                        margin="normal"
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                    />
-
-                    {isRegister && (
+                    <Stack spacing={2.5}>
                         <TextField
-                            label="Email Address"
-                            type="email"
+                            label="Username"
                             fullWidth
-                            margin="normal"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value)}
+                            InputProps={{
+                                startAdornment: (
+                                    <InputAdornment position="start">
+                                        <PersonIcon color="action" />
+                                    </InputAdornment>
+                                ),
+                            }}
+                            sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                         />
-                    )}
 
-                    <TextField
-                        label="Password"
-                        type="password"
-                        fullWidth
-                        margin="normal"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                    />
+                        {isRegister && (
+                            <TextField
+                                label="Email Address"
+                                type="email"
+                                fullWidth
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                InputProps={{
+                                    startAdornment: (
+                                        <InputAdornment position="start">
+                                            <EmailIcon color="action" />
+                                        </InputAdornment>
+                                    ),
+                                }}
+                                sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                            />
+                        )}
 
-                    <Button
-                        type="submit"
-                        variant="contained"
-                        fullWidth
-                        size="large"
-                        sx={{ mt: 3, mb: 2, textTransform: "none", fontWeight: "bold" }}
-                    >
-                        {isRegister ? "Register" : "Sign In"}
-                    </Button>
+                        <TextField
+                            label="Password"
+                            type="password"
+                            fullWidth
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            InputProps={{
+                                startAdornment: (
+                                    <InputAdornment position="start">
+                                        <LockIcon color="action" />
+                                    </InputAdornment>
+                                ),
+                            }}
+                            sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                        />
+
+                        <Button
+                            type="submit"
+                            variant="contained"
+                            fullWidth
+                            size="large"
+                            sx={{ 
+                                mt: 1, 
+                                py: 1.5, 
+                                borderRadius: 2,
+                                textTransform: "none", 
+                                fontWeight: 600,
+                                fontSize: "1rem"
+                            }}
+                        >
+                            {isRegister ? "Register" : "Sign In"}
+                        </Button>
+                    </Stack>
                 </form>
 
-                <Box sx={{ textAlign: "center", mt: 1 }}>
+                <Box sx={{ textAlign: "center", mt: 3 }}>
                     <Link
                         component="button"
                         variant="body2"
                         onClick={handleToggle}
-                        underline="hover"
-                        sx={{ fontWeight: 500 }}
+                        sx={{ 
+                            fontWeight: 500,
+                            textDecoration: "none",
+                            "&:hover": { textDecoration: "underline" }
+                        }}
                     >
                         {isRegister
                             ? "Already have an account? Sign In"

@@ -8,6 +8,7 @@ import {
     Tooltip,
     Legend,
 } from "recharts";
+import CustomTooltip from "./CustomTooltip";
 
 function CustomerChart({ customers }) {
 
@@ -42,7 +43,7 @@ function CustomerChart({ customers }) {
 
                 <YAxis />
 
-                <Tooltip />
+                <Tooltip content={<CustomTooltip />} />
 
                 <Bar
                     dataKey="customers"
@@ -50,7 +51,6 @@ function CustomerChart({ customers }) {
 
                 <CartesianGrid strokeDasharray="3 3" />
                 <Legend />
-                <Tooltip />
 
             </BarChart>
 

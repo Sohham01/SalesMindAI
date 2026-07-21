@@ -14,4 +14,6 @@ class User(Base):
 
     hashed_password = Column(String)
 
+    settings_record = relationship("Settings", back_populates="owner", uselist=False)
+
     customers = relationship("Customer", back_populates="owner", cascade="all, delete-orphan")

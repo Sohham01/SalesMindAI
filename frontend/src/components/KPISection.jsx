@@ -33,7 +33,7 @@ function KPISection({ customers }) {
         >
 
             {/* Total Customers */}
-            <Grid item xs={12} md={3}>
+            <Grid size={{ xs: 12, md: 3 }}>
                 <Card
                 sx={{
                     height: "100%"
@@ -47,9 +47,11 @@ function KPISection({ customers }) {
                         </Typography>
 
                         <Box
-                            display="flex"
-                            justifyContent="space-between"
-                            alignItems="center"
+                            sx={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                            }}
                         >
                             <Typography variant="h3">
                                 {totalCustomers}
@@ -67,7 +69,7 @@ function KPISection({ customers }) {
             </Grid>
 
             {/* Cities */}
-            <Grid item xs={12} md={3}>
+            <Grid size={{ xs: 12, md: 3 }}>
                 <Card
                 sx={{
                     height: "100%"
@@ -81,9 +83,11 @@ function KPISection({ customers }) {
                         </Typography>
 
                         <Box
-                            display="flex"
-                            justifyContent="space-between"
-                            alignItems="center"
+                            sx={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                            }}
                         >
                             <Typography variant="h3">
                                 {uniqueCities}
@@ -101,7 +105,7 @@ function KPISection({ customers }) {
             </Grid>
 
             {/* Average */}
-            <Grid item xs={12} md={3}>
+            <Grid size={{ xs: 12, md: 3 }}>
                 <Card>
                     <CardContent
                     sx={{
@@ -112,9 +116,11 @@ function KPISection({ customers }) {
                         </Typography>
 
                         <Box
-                            display="flex"
-                            justifyContent="space-between"
-                            alignItems="center"
+                            sx={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                            }}
                         >
                             <Typography variant="h3">
                                 {averagePerCity}
@@ -132,7 +138,7 @@ function KPISection({ customers }) {
             </Grid>
 
             {/* Database */}
-            <Grid item xs={12} md={3}>
+            <Grid size={{ xs: 12, md: 3 }}>
                 <Card
                 sx={{
                     height: "100%"
@@ -146,9 +152,11 @@ function KPISection({ customers }) {
                         </Typography>
 
                         <Box
-                            display="flex"
-                            justifyContent="space-between"
-                            alignItems="center"
+                            sx={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                            }}
                         >
                             <Typography variant="h5">
                                 Online

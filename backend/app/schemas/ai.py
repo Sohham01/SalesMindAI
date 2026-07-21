@@ -42,6 +42,20 @@ class AssistantRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
 
 
-
 class AssistantResponse(BaseModel):
     answer: str
+
+
+class CustomerHealthResponse(BaseModel):
+    score: int = Field(ge=0, le=100)
+    label: str
+    risk_factors: list[str]
+    positive_signals: list[str]
+    summary: str
+
+
+class NextActionResponse(BaseModel):
+    action: str
+    priority: str
+    reasoning: str
+    suggested_task: str | None = None
