@@ -1,34 +1,40 @@
-import { useMemo } from "react";
-import { Box, Typography, Skeleton, useTheme } from "@mui/material";
-import {
-    ResponsiveContainer,
-    BarChart,
-    Bar,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    Cell,
-} from "recharts";
+import { Box, Skeleton, useTheme } from "@mui/material";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell } from "recharts";
+import CustomTooltip from "./CustomTooltip";
+import { palette, stageColors, animationConfig } from "../config/chartTheme";
+import { useCurrencyFormatter } from "../hooks/useCurrencyFormatter";
 
-const chartColors = ["#1976d2", "#7b1fa2", "#0288d1", "#ed6c02", "#2e7d32", "#d32f2f"];
-
-function RevenueByStage({ stageRevenue, loading }) {
+function RevenueByStage({ stageRevenue, loading, onFilter }) {
     const theme = useTheme();
+    const { format: fmt, symbol } = useCurrencyFormatter();
 
-    if (loading) return <Skeleton variant="rectangular" height={260} sx={{ borderRadius: 2 }} />;
-    if (!stageRevenue?.length) return <Box sx={{ height: 260, display: "flex", alignItems: "center", justifyContent: "center" }}><Typography color="text.secondary">No data yet</Typography></Box>;
+    if (loading) return <Skeleton variant="rectangular" height={280} sx={{ borderRadius: 2 }} />;
 
     return (
-        <Box sx={{ height: 260 }}>
+        <Box sx={{ height: 280, cursor: onFilter ? "pointer" : "default" }}>
             <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stageRevenue}>
+                <BarChart data={stageRevenue} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <defs>
+                        {stageRevenue.map((entry) => (
+                            <linearGradient key={entry.stage} id={`stageGrad-${entry.stage}`} x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor={stageColors[entry.stage] || palette.blue} stopOpacity={1} />
+                                <stop offset="100%" stopColor={stageColors[entry.stage] || palette.blue} stopOpacity={0.6} />
+                            </linearGradient>
+                        ))}
+                    </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme.palette.divider} />
-                    <XAxis dataKey="stage" stroke={theme.palette.text.secondary} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} />
-                    <YAxis stroke={theme.palette.text.secondary} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} tickFormatter={(v) => `$${v / 1000}k`} />
-                    <Tooltip />
-                    <Bar dataKey="revenue" radius={[6, 6, 0, 0]}>
-                        {stageRevenue.map((entry, index) => <Cell key={entry.stage} fill={chartColors[index % chartColors.length]} />)}
+                    <XAxis dataKey="stage" axisLine={false} tickLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} dy={8} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} tickFormatter={(v) => `${symbol}${(v / 1000).toFixed(0)}k`} dx={-4} />
+                    <Tooltip content={<CustomTooltip formatter={(v) => fmt(v)} />} />
+                    <Bar dataKey="revenue" radius={[6, 6, 0, 0]} animationDuration={animationConfig.duration} animationEasing={animationConfig.easing}>
+                        {stageRevenue.map((entry) => (
+                            <Cell
+                                key={entry.stage}
+                                fill={`url(#stageGrad-${entry.stage})`}
+                                cursor="pointer"
+                                onClick={() => onFilter && onFilter("stage", entry.stage, `Stage: ${entry.stage}`)}
+                            />
+                        ))}
                     </Bar>
                 </BarChart>
             </ResponsiveContainer>

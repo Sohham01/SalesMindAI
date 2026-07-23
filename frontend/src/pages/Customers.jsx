@@ -12,6 +12,7 @@ import {
     DialogTitle,
     InputAdornment,
     MenuItem,
+    Skeleton,
     Stack,
     TextField,
     Typography,
@@ -26,11 +27,13 @@ import ExportDialog from "../components/ExportDialog";
 import SearchModal from "../components/SearchModal";
 import api from "../services/api";
 import { useToast } from "../contexts/ToastContext";
+import { useDebounce } from "../hooks/useDebounce";
 
 function Customers() {
     const { addToast } = useToast();
     const [customers, setCustomers] = useState([]);
     const [search, setSearch] = useState("");
+    const debouncedSearch = useDebounce(search, 300);
     const [stage, setStage] = useState("All");
     const [formOpen, setFormOpen] = useState(false);
     const [editingCustomer, setEditingCustomer] = useState(null);
@@ -47,7 +50,7 @@ function Customers() {
             setLoading(true);
             setError("");
             const response = await api.get("/customers/");
-            setCustomers(response.data);
+            setCustomers(Array.isArray(response.data) ? response.data : []);
         } catch (err) {
             setError(err.response?.data?.detail || "Failed to load customers.");
         } finally {
@@ -59,39 +62,46 @@ function Customers() {
         fetchCustomers();
     }, []);
 
-    const visibleCustomers = useMemo(() => customers.filter((customer) => {
-        const term = search.toLowerCase();
-        const matchesSearch = [customer.name, customer.email, customer.company, customer.city]
-            .filter(Boolean).some((value) => value.toLowerCase().includes(term));
-        return matchesSearch && (stage === "All" || (customer.lead_status || "New") === stage);
-    }), [customers, search, stage]);
+    const visibleCustomers = useMemo(() => {
+        if (!Array.isArray(customers)) return [];
+        const term = debouncedSearch.toLowerCase();
+        return customers.filter((customer) => {
+            const matchesSearch = [customer.name, customer.email, customer.company, customer.city]
+                .filter(Boolean).some((value) => value.toLowerCase().includes(term));
+            return matchesSearch && (stage === "All" || (customer.lead_status || "New") === stage);
+        });
+    }, [customers, debouncedSearch, stage]);
 
     const saveCustomer = async (customer) => {
-        if (editingCustomer) {
-            await api.put(`/customers/${editingCustomer.id}`, customer);
-            addToast("Customer updated successfully.", { severity: "success" });
-        } else {
-            await api.post("/customers/", customer);
-            addToast("Customer created successfully.", { severity: "success" });
+        try {
+            if (editingCustomer) {
+                await api.put(`/customers/${editingCustomer.id}`, customer);
+                addToast("Customer updated successfully.", { severity: "success" });
+            } else {
+                await api.post("/customers/", customer);
+                addToast("Customer created successfully.", { severity: "success" });
+            }
+            setFormOpen(false);
+            setEditingCustomer(null);
+            await fetchCustomers();
+        } catch (err) {
+            addToast(err.response?.data?.detail || "Failed to save customer.", { severity: "error" });
         }
-        setFormOpen(false);
-        setEditingCustomer(null);
-        fetchCustomers();
     };
 
-    const confirmDelete = () => {
+    const confirmDelete = async () => {
         if (!deleteDialog.id) return;
-        api.delete(`/customers/${deleteDialog.id}`)
-            .then(() => {
-                addToast("Customer deleted successfully.", { severity: "success" });
-                if (selectedCustomer?.id === deleteDialog.id) setSelectedCustomer(null);
-                fetchCustomers();
-            })
-            .catch(() => {
-                setError("Failed to delete customer.");
-                addToast("Failed to delete customer.", { severity: "error" });
-            });
-        setDeleteDialog({ open: false, id: null, name: "" });
+        try {
+            await api.delete(`/customers/${deleteDialog.id}`);
+            addToast("Customer deleted successfully.", { severity: "success" });
+            if (selectedCustomer?.id === deleteDialog.id) setSelectedCustomer(null);
+            await fetchCustomers();
+        } catch {
+            setError("Failed to delete customer.");
+            addToast("Failed to delete customer.", { severity: "error" });
+        } finally {
+            setDeleteDialog({ open: false, id: null, name: "" });
+        }
     };
 
     const startEditing = (customer) => {
@@ -100,6 +110,15 @@ function Customers() {
         setFormOpen(true);
     };
 
+    const stageCounts = useMemo(() => {
+        const counts = { All: customers.length };
+        customers.forEach((c) => {
+            const s = c.lead_status || "New";
+            counts[s] = (counts[s] || 0) + 1;
+        });
+        return counts;
+    }, [customers]);
+
     return (
         <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
             <Sidebar />
@@ -107,14 +126,15 @@ function Customers() {
                 <Navbar onSearchClick={() => setSearchOpen(true)} />
                 <Container maxWidth="xl" sx={{ py: 4 }}>
                     {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError("")}>{error}</Alert>}
-                    <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={2} sx={{ mb: 3 }}>
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 3, justifyContent: "space-between", alignItems: { sm: "center" } }}>
                         <Box>
                             <Typography variant="h4" fontWeight={700}>Customers</Typography>
-                            <Typography color="text.secondary">Manage your sales relationships and follow-ups in one place.</Typography>
+                            <Typography variant="body2" color="text.secondary">Manage your sales relationships and follow-ups in one place.</Typography>
                         </Box>
                         <Stack direction="row" spacing={1}>
                             <Button
                                 variant="outlined"
+                                size="small"
                                 startIcon={<UploadIcon />}
                                 onClick={() => setImportOpen(true)}
                                 sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600 }}
@@ -123,6 +143,7 @@ function Customers() {
                             </Button>
                             <Button
                                 variant="outlined"
+                                size="small"
                                 startIcon={<DownloadIcon />}
                                 onClick={() => setExportOpen(true)}
                                 sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600 }}
@@ -131,6 +152,7 @@ function Customers() {
                             </Button>
                             <Button
                                 variant="contained"
+                                size="small"
                                 startIcon={<AddIcon />}
                                 onClick={() => { setEditingCustomer(null); setFormOpen(true); }}
                                 sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600 }}
@@ -142,18 +164,54 @@ function Customers() {
                     <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 3 }}>
                         <TextField
                             fullWidth
-                            placeholder="Search by name, company, city, or email"
+                            size="small"
+                            placeholder="Search by name, company, city, or email..."
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> }}
-                            sx={{ borderRadius: 2 }}
+                            slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
+                            sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                         />
-                        <TextField select label="Stage" value={stage} onChange={(event) => setStage(event.target.value)} sx={{ minWidth: 170, borderRadius: 2 }}>
-                            {["All", "New", "Contacted", "Qualified", "Proposal", "Won", "Lost"].map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}
+                        <TextField
+                            select
+                            size="small"
+                            label="Stage"
+                            value={stage}
+                            onChange={(event) => setStage(event.target.value)}
+                            sx={{ minWidth: 160, "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                        >
+                            {["All", "New", "Lead", "Contacted", "Qualified", "Proposal", "Negotiation", "Won", "Lost"].map((item) => (
+                                <MenuItem key={item} value={item}>
+                                    <Stack direction="row" justifyContent="space-between" sx={{ width: "100%" }}>
+                                        <span>{item}</span>
+                                        <Typography variant="caption" color="text.secondary" sx={{ ml: 2 }}>
+                                            {stageCounts[item] || 0}
+                                        </Typography>
+                                    </Stack>
+                                </MenuItem>
+                            ))}
                         </TextField>
                     </Stack>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{visibleCustomers.length} customer{visibleCustomers.length === 1 ? "" : "s"}</Typography>
-                    {loading ? <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}><Typography color="text.secondary">Loading customers...</Typography></Box> : <CustomerTable customers={visibleCustomers} onView={setSelectedCustomer} onEdit={startEditing} onDelete={(id) => { const c = customers.find((x) => x.id === id); setDeleteDialog({ open: true, id, name: c?.name || "" }); }} />}
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                        {loading ? (
+                            <Skeleton variant="text" width={120} />
+                        ) : (
+                            <>{visibleCustomers.length} customer{visibleCustomers.length === 1 ? "" : "s"}{stage !== "All" ? ` in ${stage}` : ""}</>
+                        )}
+                    </Typography>
+                    {loading ? (
+                        <Stack spacing={1}>
+                            {Array.from({ length: 5 }).map((_, i) => (
+                                <Skeleton key={i} variant="rounded" height={56} sx={{ borderRadius: 2 }} />
+                            ))}
+                        </Stack>
+                    ) : (
+                        <CustomerTable
+                            customers={visibleCustomers}
+                            onView={setSelectedCustomer}
+                            onEdit={startEditing}
+                            onDelete={(id) => { const c = customers.find((x) => x.id === id); setDeleteDialog({ open: true, id, name: c?.name || "" }); }}
+                        />
+                    )}
                 </Container>
             </Box>
             <CustomerForm open={formOpen} customer={editingCustomer} onClose={() => { setFormOpen(false); setEditingCustomer(null); }} onSubmit={saveCustomer} />

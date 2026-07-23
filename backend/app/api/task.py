@@ -9,6 +9,7 @@ from app.models.user import User
 from app.models.activity_log import ActivityLog
 from app.dependencies import get_current_user
 from app.schemas.task import TaskCreate, TaskUpdate, TaskResponse
+from app.services.automations import compute_smart_priority
 
 router = APIRouter(
     prefix="/tasks",
@@ -19,32 +20,36 @@ router = APIRouter(
 def create_task(task: TaskCreate,
                 db: Session = Depends(get_db),
                 current_user: User = Depends(get_current_user)):
-    
-    # Verify customer exists and belongs to current user
+
     customer = db.query(Customer).filter(Customer.id == task.customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
     if customer.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to access this customer")
-        
+
+    priority = task.priority
+    if priority == "Medium":
+        smart_priority, reasons = compute_smart_priority(customer, task.due_date)
+        priority = smart_priority
+
     new_task = Task(
         title=task.title,
         description=task.description,
         due_date=task.due_date,
         task_type=task.task_type,
+        priority=priority,
         customer_id=task.customer_id,
         user_id=current_user.id
     )
     db.add(new_task)
-    
-    # Log Activity
+
     log_entry = ActivityLog(
         action="Task Created",
-        details=f"Task '{new_task.title}' ({new_task.task_type}) was created for customer '{customer.name}'.",
+        details=f"Task '{new_task.title}' ({new_task.task_type}, {priority} priority) was created for customer '{customer.name}'.",
         user_id=current_user.id
     )
     db.add(log_entry)
-    
+
     db.commit()
     db.refresh(new_task)
     return new_task
@@ -68,8 +73,7 @@ def update_task(task_id: int,
         raise HTTPException(status_code=404, detail="Task not found")
     if task.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to modify this task")
-        
-    # Log Activity if status changed to Completed
+
     if task.status != task_data.status and task_data.status == "Completed":
         customer = db.query(Customer).filter(Customer.id == task.customer_id).first()
         log_entry = ActivityLog(
@@ -78,13 +82,14 @@ def update_task(task_id: int,
             user_id=current_user.id
         )
         db.add(log_entry)
-        
+
     task.title = task_data.title
     task.description = task_data.description
     task.due_date = task_data.due_date
     task.status = task_data.status
     task.task_type = task_data.task_type
-    
+    task.priority = task_data.priority
+
     db.commit()
     db.refresh(task)
     return task
@@ -98,15 +103,14 @@ def delete_task(task_id: int,
         raise HTTPException(status_code=404, detail="Task not found")
     if task.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to delete this task")
-        
-    # Log Activity
+
     log_entry = ActivityLog(
         action="Task Deleted",
         details=f"Task '{task.title}' was deleted.",
         user_id=current_user.id
     )
     db.add(log_entry)
-    
+
     db.delete(task)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -1,5 +1,7 @@
 import io
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+import math
+import traceback
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, File, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import pandas as pd
@@ -16,7 +18,7 @@ REQUIRED_COLUMNS = ["name", "email"]
 OPTIONAL_COLUMNS = ["company", "phone", "city", "industry", "source", "priority", "lead_status", "revenue"]
 ALL_COLUMNS = REQUIRED_COLUMNS + OPTIONAL_COLUMNS
 
-VALID_STAGES = ["New", "Contacted", "Qualified", "Proposal", "Won", "Lost"]
+VALID_STAGES = ["New", "Lead", "Contacted", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]
 VALID_PRIORITIES = ["Low", "Medium", "High"]
 
 
@@ -64,26 +66,33 @@ def validate_row(row, row_index, existing_emails):
 
 
 @router.post("/import")
-def import_customers_preview(
-    file: bytes,
-    filename: str = Query(...),
+async def import_customers_preview(
+    file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if not filename:
+    if not file.filename:
         raise HTTPException(status_code=400, detail="Filename is required")
 
     try:
-        if filename.endswith(".csv"):
-            df = pd.read_csv(io.BytesIO(file))
-        elif filename.endswith((".xlsx", ".xls")):
-            df = pd.read_excel(io.BytesIO(file))
+        contents = await file.read()
+        if file.filename.endswith(".csv"):
+            df = pd.read_csv(io.BytesIO(contents))
+        elif file.filename.endswith((".xlsx", ".xls")):
+            df = pd.read_excel(io.BytesIO(contents))
         else:
             raise HTTPException(status_code=400, detail="Unsupported file format. Use CSV or XLSX.")
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to read file: {str(e)}")
 
     df.columns = [c.strip().lower().replace(" ", "_") for c in df.columns]
+
+    column_aliases = {
+        "stage": "lead_status",
+        "deal_value": "revenue",
+        "lead_source": "source",
+    }
+    df = df.rename(columns=column_aliases)
 
     missing_required = [col for col in REQUIRED_COLUMNS if col not in df.columns]
     if missing_required:
@@ -125,67 +134,92 @@ def import_customers_confirm(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    validation_results = import_data.get("validation_results", [])
-    if not validation_results:
-        raise HTTPException(status_code=400, detail="No data to import")
+    try:
+        validation_results = import_data.get("validation_results", [])
+        if not validation_results:
+            raise HTTPException(status_code=400, detail="No data to import")
 
-    valid_rows = [r for r in validation_results if r["valid"]]
-    if not valid_rows:
-        raise HTTPException(status_code=400, detail="No valid rows to import")
+        valid_rows = [r for r in validation_results if r.get("valid")]
+        if not valid_rows:
+            raise HTTPException(status_code=400, detail="No valid rows to import")
 
-    existing_emails = {
-        c.email.lower() for c in db.query(Customer).filter(Customer.user_id == current_user.id).all()
-    }
+        existing_emails = {
+            c.email.lower() for c in db.query(Customer).filter(Customer.user_id == current_user.id).all()
+        }
 
-    imported = 0
-    skipped = 0
+        all_existing_emails = {
+            c.email.lower() for c in db.query(Customer).all()
+        }
 
-    for row_result in valid_rows:
-        data = row_result["data"]
-        email = str(data.get("email", "")).strip().lower()
+        imported = 0
+        skipped = 0
 
-        if email in existing_emails:
-            skipped += 1
-            continue
+        def sanitize_value(val):
+            if val is None:
+                return None
+            if isinstance(val, float) and (math.isnan(val) or math.isinf(val)):
+                return None
+            return val
 
-        customer = Customer(
-            name=str(data.get("name", "")).strip(),
-            email=email,
-            company=str(data.get("company", "")).strip() or None,
-            phone=str(data.get("phone", "")).strip() or None,
-            city=str(data.get("city", "")).strip() or None,
-            industry=str(data.get("industry", "")).strip() or None,
-            source=str(data.get("source", "")).strip() or None,
-            priority=str(data.get("priority", "")).strip() or "Medium",
-            lead_status=str(data.get("lead_status", "")).strip() or "New",
-            revenue=float(data.get("revenue", 0) or 0),
+        for row_result in valid_rows:
+            data = row_result.get("data", {})
+            email = str(data.get("email", "")).strip().lower()
+
+            if not email or email in all_existing_emails:
+                skipped += 1
+                continue
+
+            def to_str(val):
+                v = sanitize_value(val)
+                if v is None:
+                    return None
+                s = str(v).strip()
+                return s if s and s.lower() != "none" and s.lower() != "nan" else None
+
+            customer = Customer(
+                name=str(data.get("name", "")).strip(),
+                email=email,
+                company=to_str(data.get("company")),
+                phone=to_str(data.get("phone")),
+                city=to_str(data.get("city")),
+                industry=to_str(data.get("industry")),
+                source=to_str(data.get("source")),
+                priority=to_str(data.get("priority")) or "Medium",
+                lead_status=to_str(data.get("lead_status")) or "New",
+                revenue=float(sanitize_value(data.get("revenue")) or 0),
+                user_id=current_user.id,
+            )
+            db.add(customer)
+            existing_emails.add(email)
+            all_existing_emails.add(email)
+            imported += 1
+
+        if imported > 0:
+            db.commit()
+
+        log_entry = ActivityLog(
+            action="Customers Imported",
+            details=f"Imported {imported} customers, skipped {skipped} duplicates.",
             user_id=current_user.id,
         )
-        db.add(customer)
-        existing_emails.add(email)
-        imported += 1
-
-    if imported > 0:
+        db.add(log_entry)
         db.commit()
 
-    log_entry = ActivityLog(
-        action="Customers Imported",
-        details=f"Imported {imported} customers, skipped {skipped} duplicates.",
-        user_id=current_user.id,
-    )
-    db.add(log_entry)
-    db.commit()
-
-    return {
-        "imported": imported,
-        "skipped": skipped,
-        "invalid": len(validation_results) - len(valid_rows),
-    }
+        return {
+            "imported": imported,
+            "skipped": skipped,
+            "invalid": len(validation_results) - len(valid_rows),
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/export/csv")
 def export_customers_csv(
-    filter_type: str = Query("all", regex="^(all|filtered)$"),
+    filter_type: str = Query("all", pattern="^(all|filtered)$"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -220,7 +254,7 @@ def export_customers_csv(
 
 @router.get("/export/xlsx")
 def export_customers_xlsx(
-    filter_type: str = Query("all", regex="^(all|filtered)$"),
+    filter_type: str = Query("all", pattern="^(all|filtered)$"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

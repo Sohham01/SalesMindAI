@@ -1,15 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, memo, useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     ArrowForward as ArrowForwardIcon,
-    Assignment as AssignmentIcon,
-    NotificationsActive as NotificationsIcon,
-    Paid as PaidIcon,
-    People as PeopleIcon,
-    TrendingUp as TrendingUpIcon,
+    Close as CloseIcon,
     DragIndicator as DragHandle,
-    AutoAwesome as AutoAwesomeIcon,
-    CheckCircle as CheckCircleIcon,
+    FilterAlt as FilterIcon,
 } from "@mui/icons-material";
 import {
     Bar,
@@ -32,14 +27,9 @@ import {
     Button,
     Card,
     CardContent,
-    CardHeader,
     Chip,
     Container,
-    Divider,
     Grid,
-    List,
-    ListItem,
-    ListItemText,
     Skeleton,
     Stack,
     Tooltip as MuiTooltip,
@@ -62,78 +52,158 @@ import RevenueByStage from "../components/RevenueByStage";
 import ActivityHeatmap from "../components/ActivityHeatmap";
 import UpcomingTasksTimeline from "../components/UpcomingTasksTimeline";
 import RecentActivityFeed from "../components/RecentActivityFeed";
+import ConversionFunnel from "../components/ConversionFunnel";
+import TaskStatusDistribution from "../components/TaskStatusDistribution";
+import RevenueBySource from "../components/RevenueBySource";
+import WonLostTrend from "../components/WonLostTrend";
+import RevenueByIndustry from "../components/RevenueByIndustry";
+import RevenueByPriority from "../components/RevenueByPriority";
+import RevenueForecast from "../components/RevenueForecast";
+import StageConversion from "../components/StageConversion";
+import FollowUpSuggestions from "../components/FollowUpSuggestions";
 import api from "../services/api";
 import { useSettings } from "../contexts/SettingsContext";
+import { kpiDefinitions, defaultKpiOrder } from "../config/kpiDefinitions";
+import { chartColors, animationConfig } from "../config/chartTheme";
 
-const stageOrder = ["New", "Contacted", "Qualified", "Proposal", "Won", "Lost"];
-const chartColors = ["#1976d2", "#7b1fa2", "#0288d1", "#ed6c02", "#2e7d32", "#d32f2f"];
+function useAnimatedNumber(target, duration = 800) {
+    const [display, setDisplay] = useState(0);
+    const raf = useRef(null);
+    const start = useRef(null);
+    const from = useRef(0);
 
-function MetricCard({ label, value, detail, icon, color = "primary.main" }) {
+    useEffect(() => {
+        const numTarget = typeof target === "number" ? target : null;
+        if (numTarget === null) {
+            setDisplay(target);
+            return;
+        }
+        from.current = display === "number" ? 0 : display;
+        start.current = null;
+        const step = (ts) => {
+            if (!start.current) start.current = ts;
+            const progress = Math.min((ts - start.current) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            setDisplay(Math.round(from.current + (numTarget - from.current) * eased));
+            if (progress < 1) raf.current = requestAnimationFrame(step);
+        };
+        raf.current = requestAnimationFrame(step);
+        return () => { if (raf.current) cancelAnimationFrame(raf.current); };
+    }, [target, duration]);
+
+    return display;
+}
+
+const colorToRgba = (color, alpha) => {
+    if (!color) return `rgba(25,118,210,${alpha})`;
+    if (color.startsWith("#")) {
+        const r = parseInt(color.slice(1, 3), 16);
+        const g = parseInt(color.slice(3, 5), 16);
+        const b = parseInt(color.slice(5, 7), 16);
+        return `rgba(${r},${g},${b},${alpha})`;
+    }
+    return color;
+};
+
+const MetricCard = memo(function MetricCard({ label, value, detail, icon, color = "primary.main" }) {
     const theme = useTheme();
     const isDark = theme.palette.mode === "dark";
+    const numericValue = typeof value === "string" && value.startsWith("$")
+        ? parseInt(value.replace(/[^0-9-]/g, ""), 10) || 0
+        : typeof value === "number"
+            ? value
+            : null;
+    const prefix = typeof value === "string" && value.startsWith("$") ? "$" : "";
+    const suffix = typeof value === "string" && value.endsWith("%") ? "%" : "";
+    const animated = useAnimatedNumber(numericValue ?? 0);
+    const displayValue = numericValue !== null ? `${prefix}${animated.toLocaleString()}${suffix}` : value;
 
     return (
         <Card
             sx={{
                 height: "100%",
+                position: "relative",
+                overflow: "hidden",
                 transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                 border: `1px solid ${theme.palette.divider}`,
                 "&:hover": {
                     transform: "translateY(-4px)",
-                    boxShadow: isDark 
-                        ? "0 8px 32px rgba(0,0,0,0.4)" 
-                        : "0 8px 32px rgba(0,0,0,0.1)",
+                    boxShadow: isDark
+                        ? "0 8px 32px rgba(0,0,0,0.4)"
+                        : `0 8px 32px ${colorToRgba(color, 0.15)}`,
+                    borderColor: colorToRgba(color, 0.3),
+                },
+                "&::before": {
+                    content: '""',
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 3,
+                    background: `linear-gradient(90deg, ${color}, ${colorToRgba(color, 0.4)})`,
+                    opacity: 0,
+                    transition: "opacity 0.3s",
+                },
+                "&:hover::before": {
+                    opacity: 1,
                 },
             }}
         >
-            <CardContent>
+            <CardContent sx={{ p: { xs: 1.5, sm: 2 } }}>
                 <MuiTooltip title="Drag to reorder" arrow placement="top">
-                    <Box sx={{ 
-                        position: "absolute", 
-                        top: 4, 
-                        right: 4, 
-                        opacity: 0, 
-                        transition: "opacity 0.2s",
-                        cursor: "grab",
-                        color: "text.disabled",
-                        "&:hover": { opacity: 1 }
-                    }}>
+                    <Box
+                        sx={{
+                            position: "absolute",
+                            top: 6,
+                            right: 6,
+                            opacity: 0,
+                            transition: "opacity 0.2s",
+                            cursor: "grab",
+                            color: "text.disabled",
+                            "&:hover": { opacity: 1 },
+                            "& .drag-handle": { opacity: 0 },
+                        }}
+                    >
                         <DragHandle sx={{ fontSize: 16 }} />
                     </Box>
                 </MuiTooltip>
                 <Stack direction="row" alignItems="flex-start" justifyContent="space-between">
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography 
-                            variant="overline" 
-                            sx={{ 
-                                fontWeight: 600, 
+                        <Typography
+                            variant="overline"
+                            sx={{
+                                fontWeight: 600,
                                 letterSpacing: "0.5px",
                                 color: "text.secondary",
-                                fontSize: "0.7rem",
+                                fontSize: "0.65rem",
                                 textTransform: "uppercase",
                             }}
                         >
                             {label}
                         </Typography>
-                        <Typography 
-                            variant="h3" 
-                            fontWeight={700} 
-                            sx={{ 
-                                mt: 0.75,
-                                fontSize: { xs: "1.75rem", sm: "2rem", md: "2.25rem" },
+                        <Typography
+                            variant="h3"
+                            fontWeight={800}
+                            sx={{
+                                mt: 0.5,
+                                fontSize: { xs: "1.5rem", sm: "1.75rem", md: "2rem" },
                                 lineHeight: 1.2,
                                 wordBreak: "break-word",
+                                background: `linear-gradient(135deg, ${theme.palette.text.primary}, ${colorToRgba(color, 0.8)})`,
+                                WebkitBackgroundClip: "text",
+                                WebkitTextFillColor: "transparent",
+                                backgroundClip: "text",
                             }}
                         >
-                            {value}
+                            {displayValue}
                         </Typography>
                         {detail && (
-                            <Typography 
-                                variant="body2" 
-                                color="text.secondary" 
-                                sx={{ 
-                                    mt: 0.75,
-                                    fontSize: "0.8rem",
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{
+                                    mt: 0.5,
+                                    fontSize: "0.75rem",
                                     display: "flex",
                                     alignItems: "center",
                                     gap: 0.5,
@@ -145,15 +215,16 @@ function MetricCard({ label, value, detail, icon, color = "primary.main" }) {
                     </Box>
                     <Box
                         sx={{
-                            p: 1.5,
+                            p: 1.25,
                             borderRadius: 2.5,
-                            bgcolor: isDark ? "action.hover" : `${color}15`,
+                            background: `linear-gradient(135deg, ${colorToRgba(color, 0.12)}, ${colorToRgba(color, 0.04)})`,
                             color,
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            ml: 2,
+                            ml: 1.5,
                             flexShrink: 0,
+                            border: `1px solid ${colorToRgba(color, 0.1)}`,
                         }}
                     >
                         {icon}
@@ -162,31 +233,35 @@ function MetricCard({ label, value, detail, icon, color = "primary.main" }) {
             </CardContent>
         </Card>
     );
-}
+});
 
-function ChartCard({ title, subtitle, children, sx, action }) {
+const ChartCard = memo(function ChartCard({ title, subtitle, children, sx, action }) {
     const theme = useTheme();
+    const isDark = theme.palette.mode === "dark";
 
     return (
         <Card
             sx={{
                 height: "100%",
-                transition: "all 0.3s ease",
+                transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                 border: `1px solid ${theme.palette.divider}`,
+                position: "relative",
+                overflow: "hidden",
                 "&:hover": {
-                    boxShadow: theme.shadows[4],
+                    boxShadow: isDark ? "0 8px 24px rgba(0,0,0,0.3)" : "0 8px 24px rgba(0,0,0,0.08)",
+                    borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)",
                 },
                 ...sx,
             }}
         >
-            <CardContent>
+            <CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
                 <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", mb: 2 }}>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography variant="h6" fontWeight={700} sx={{ fontSize: "1.1rem", mb: 0.5 }}>
+                        <Typography variant="h6" fontWeight={700} sx={{ fontSize: "1rem", mb: 0.25 }}>
                             {title}
                         </Typography>
                         {subtitle && (
-                            <Typography variant="body2" color="text.secondary" sx={{ fontSize: "0.85rem" }}>
+                            <Typography variant="body2" color="text.secondary" sx={{ fontSize: "0.8rem" }}>
                                 {subtitle}
                             </Typography>
                         )}
@@ -197,7 +272,7 @@ function ChartCard({ title, subtitle, children, sx, action }) {
             </CardContent>
         </Card>
     );
-}
+});
 
 function Dashboard() {
     const navigate = useNavigate();
@@ -205,6 +280,7 @@ function Dashboard() {
     const { settings } = useSettings();
     const currency = settings.currency || "USD";
     const visibleKpis = settings.visible_kpis || [];
+    const visibleCharts = settings.visible_charts || [];
     const [customers, setCustomers] = useState([]);
     const [tasks, setTasks] = useState([]);
     const [activities, setActivities] = useState([]);
@@ -218,15 +294,64 @@ function Dashboard() {
     });
     const [searchOpen, setSearchOpen] = useState(false);
     const [revenueRange, setRevenueRange] = useState("30D");
+    const [dashboardFilter, setDashboardFilter] = useState(null);
 
     const money = (value) => new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(value || 0);
-    const dateTime = (value) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "No due date";
+
+    const handleFilter = useCallback((type, value, label) => {
+        setDashboardFilter((prev) => {
+            if (prev && prev.type === type && prev.value === value) return null;
+            return { type, value, label };
+        });
+    }, []);
+
+    const clearFilter = useCallback(() => setDashboardFilter(null), []);
+
+    const filteredCustomers = useMemo(() => {
+        if (!dashboardFilter) return customers;
+        const { type, value } = dashboardFilter;
+        return customers.filter((c) => {
+            if (type === "stage") return c.lead_status === value;
+            if (type === "source") return c.source === value;
+            if (type === "city") return c.city === value;
+            if (type === "industry") return c.industry === value;
+            if (type === "priority") return c.priority === value;
+            if (type === "month") {
+                if (!c.created_at) return false;
+                const d = new Date(c.created_at);
+                const label = d.toLocaleString("default", { month: "short", year: "numeric" });
+                return label === value;
+            }
+            return true;
+        });
+    }, [customers, dashboardFilter]);
+
+    const filteredTasks = useMemo(() => {
+        if (!dashboardFilter) return tasks;
+        const { type, value } = dashboardFilter;
+        if (type === "taskStatus") {
+            return tasks.filter((t) => {
+                if (value === "Overdue") return t.due_date && new Date(t.due_date) < new Date() && t.status !== "Completed";
+                return t.status === value;
+            });
+        }
+        if (type === "stage" || type === "source" || type === "city" || type === "industry" || type === "priority" || type === "month") {
+            const matchCustomerIds = new Set(filteredCustomers.map((c) => c.id));
+            return tasks.filter((t) => t.customer_id && matchCustomerIds.has(t.customer_id));
+        }
+        return tasks;
+    }, [tasks, dashboardFilter, filteredCustomers]);
 
     useEffect(() => {
         let mounted = true;
         setLoading(true);
         setError("");
-        Promise.all([api.get("/customers/"), api.get("/tasks/"), api.get("/activity-logs/?limit=8"), api.get("/analytics/")])
+        Promise.all([
+            api.get("/customers/"),
+            api.get("/tasks/"),
+            api.get("/activity-logs/?limit=8"),
+            api.get(`/analytics/?date_range=${revenueRange}`),
+        ])
             .then(([customerResponse, taskResponse, activityResponse, analyticsResponse]) => {
                 if (!mounted) return;
                 setCustomers(customerResponse.data);
@@ -243,7 +368,7 @@ function Dashboard() {
                 if (mounted) setLoading(false);
             });
         return () => { mounted = false; };
-    }, []);
+    }, [revenueRange]);
 
     const handleDragStart = (e, index) => {
         e.dataTransfer.setData("text/plain", index);
@@ -273,17 +398,14 @@ function Dashboard() {
 
     const getKpiOrder = () => {
         if (kpiOrder) return kpiOrder;
-        return ["totalCustomers", "totalPipelineValue", "monthlyRevenue", "revenueThisQuarter", "avgDealValue", "wonRevenue", "lostRevenue", "revenueGrowth", "activeCustomers", "newCustomersThisMonth", "leadConversionRate", "winRate", "lossRate", "dealsWon", "dealsLost", "qualifiedLeads", "openTasks", "completedTasks", "overdueTasks", "tasksDueToday", "tasksDueThisWeek", "completionRate", "pipelineNew", "pipelineContacted", "pipelineQualified", "pipelineProposal", "pipelineWon", "pipelineLost"];
+        return defaultKpiOrder;
     };
 
     const orderedKpis = getKpiOrder().filter((id) => visibleKpis.includes(id));
 
-    const mappedAnalytics = useMemo(() => {
+    const a = useMemo(() => {
         if (!analytics) return {};
         const d = analytics;
-        const openTasks = d.kpis.openTasks || 0;
-        const completedTasks = d.kpis.completedTasks || 0;
-        const overdueTasks = d.kpis.overdueTasks || 0;
         const wonCustomers = d.pipeline?.find((p) => p.stage === "Won")?.customers || 0;
         const lostCustomers = d.pipeline?.find((p) => p.stage === "Lost")?.customers || 0;
         return {
@@ -291,9 +413,9 @@ function Dashboard() {
             pipeline: d.pipeline || [],
             pipelineValue: d.kpis?.pipelineValue || 0,
             totalRevenue: d.kpis?.wonRevenue + d.kpis?.lostRevenue || 0,
-            openTasks,
-            overdueTasks,
-            completedTasks,
+            openTasks: d.kpis?.openTasks || 0,
+            overdueTasks: d.kpis?.overdueTasks || 0,
+            completedTasks: d.kpis?.completedTasks || 0,
             tasksDueToday: d.kpis?.tasksDueToday || 0,
             tasksDueThisWeek: d.kpis?.tasksDueThisWeek || 0,
             completionRate: d.kpis?.completionRate || 0,
@@ -318,10 +440,66 @@ function Dashboard() {
             taskCompletion: d.taskCompletion || { completed: 0, pending: 0, overdue: 0 },
             wonCustomersCount: wonCustomers,
             lostCustomersCount: lostCustomers,
+            revenueByIndustry: d.revenueByIndustry || [],
+            revenueByPriority: d.revenueByPriority || [],
+            wonLostTrend: d.wonLostTrend || [],
+            stageConversion: d.stageConversion || [],
+            revenueForecast: d.revenueForecast || 0,
         };
     }, [analytics]);
 
-    const a = mappedAnalytics;
+    const getKpiValue = (kpiId) => {
+        const fc = filteredCustomers;
+        const ft = filteredTasks;
+        const map = {
+            totalCustomers: { value: fc.length, detail: `${a.wonCustomersCount} won` },
+            totalPipelineValue: { value: money(a.pipelineValue), detail: "Excluding lost" },
+            monthlyRevenue: { value: money(a.latestRevenue), detail: `${(a.growth || 0) >= 0 ? "+" : ""}${(a.growth || 0).toFixed(0)}% vs. previous` },
+            revenueThisQuarter: { value: money(a.revenueThisQuarter), detail: "New customers this quarter" },
+            avgDealValue: { value: money(a.avgDealValue), detail: "Based on won deals" },
+            wonRevenue: { value: money(a.wonRevenue), detail: `${a.wonCustomersCount} won` },
+            lostRevenue: { value: money(a.lostRevenue), detail: `${a.lostCustomersCount} lost` },
+            revenueGrowth: { value: `${(a.growth || 0).toFixed(0)}%`, detail: "Month over month" },
+            activeCustomers: { value: fc.filter((c) => c.lead_status && !["New", "Lost"].includes(c.lead_status)).length, detail: "In pipeline" },
+            newCustomersThisMonth: { value: a.newCustomersThisMonth, detail: "Added this month" },
+            returningCustomers: { value: "N/A", detail: "Requires history" },
+            customersContactedThisWeek: { value: "N/A", detail: "Requires activity log" },
+            customersWithoutActivity30: { value: "N/A", detail: "Requires activity log" },
+            leadConversionRate: { value: `${a.leadConversion}%`, detail: `${a.wonCustomersCount} of ${fc.length} won` },
+            winRate: { value: `${a.winRate}%`, detail: "Won / (Won + Lost)" },
+            lossRate: { value: `${a.lossRate}%`, detail: "Lost / (Won + Lost)" },
+            dealsWon: { value: a.wonCustomersCount, detail: "Closed won" },
+            dealsLost: { value: a.lostCustomersCount, detail: "Closed lost" },
+            avgSalesCycle: { value: "N/A", detail: "Requires stage history" },
+            qualifiedLeads: { value: fc.filter((c) => c.lead_status === "Qualified").length, detail: "In Qualify stage" },
+            proposalConversionRate: { value: `${a.proposalConversionRate}%`, detail: "Proposal to Won" },
+            openTasks: { value: ft.filter((t) => t.status !== "Completed").length, detail: "Follow-ups requiring attention" },
+            completedTasks: { value: ft.filter((t) => t.status === "Completed").length, detail: "All time" },
+            overdueTasks: { value: ft.filter((t) => t.due_date && new Date(t.due_date) < new Date() && t.status !== "Completed").length, detail: "Past due date" },
+            tasksDueToday: { value: ft.filter((t) => { if (!t.due_date) return false; const d = new Date(t.due_date); const now = new Date(); return d.toDateString() === now.toDateString(); }).length, detail: "Tasks due now" },
+            tasksDueThisWeek: { value: ft.filter((t) => { if (!t.due_date) return false; const d = new Date(t.due_date); const now = new Date(); const week = new Date(now); week.setDate(week.getDate() + 7); return d >= now && d <= week; }).length, detail: "Next 7 days" },
+            completionRate: { value: `${ft.length ? Math.round((ft.filter((t) => t.status === "Completed").length / ft.length) * 100) : 0}%`, detail: "Completed / Total" },
+            avgTaskCompletionTime: { value: "N/A", detail: "Requires timestamps" },
+            pipelineNew: { value: fc.filter((c) => c.lead_status === "New").length, detail: "In pipeline" },
+            pipelineContacted: { value: fc.filter((c) => c.lead_status === "Contacted").length, detail: "In pipeline" },
+            pipelineQualified: { value: fc.filter((c) => c.lead_status === "Qualified").length, detail: "In pipeline" },
+            pipelineProposal: { value: fc.filter((c) => c.lead_status === "Proposal").length, detail: "In pipeline" },
+            pipelineNegotiation: { value: fc.filter((c) => c.lead_status === "Negotiation").length, detail: "In pipeline" },
+            pipelineWon: { value: fc.filter((c) => c.lead_status === "Won").length, detail: "In pipeline" },
+            pipelineLost: { value: fc.filter((c) => c.lead_status === "Lost").length, detail: "In pipeline" },
+            aiEmailsGenerated: { value: "N/A", detail: "Coming soon" },
+            aiSummariesCreated: { value: "N/A", detail: "Coming soon" },
+            avgLeadScore: { value: "N/A", detail: "Requires AI scoring" },
+            hotLeads: { value: "N/A", detail: "Score > 80" },
+            coldLeads: { value: "N/A", detail: "Score < 30" },
+            leadsAnalyzedByAI: { value: "N/A", detail: "Requires AI data" },
+            followupsDueToday: { value: ft.filter((t) => { if (!t.due_date) return false; const d = new Date(t.due_date); const now = new Date(); return d.toDateString() === now.toDateString(); }).length, detail: "Due today" },
+            followupsMissed: { value: "N/A", detail: "Requires tracking" },
+            customersWithoutFollowup: { value: "N/A", detail: "Requires tracking" },
+            longestIdleLead: { value: "N/A", detail: "Requires activity log" },
+        };
+        return map[kpiId];
+    };
 
     return (
         <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
@@ -335,18 +513,18 @@ function Dashboard() {
                         </Alert>
                     )}
 
-                    <Stack 
-                        direction={{ xs: "column", sm: "row" }} 
-                        alignItems={{ xs: "flex-start", sm: "center" }} 
-                        justifyContent="space-between" 
-                        spacing={2.5} 
+                    <Stack
+                        direction={{ xs: "column", sm: "row" }}
+                        alignItems={{ xs: "flex-start", sm: "center" }}
+                        justifyContent="space-between"
+                        spacing={2.5}
                         sx={{ mb: 4 }}
                     >
                         <Box>
-                            <Typography 
-                                variant="h4" 
-                                fontWeight={800} 
-                                sx={{ 
+                            <Typography
+                                variant="h4"
+                                fontWeight={800}
+                                sx={{
                                     fontSize: { xs: "1.75rem", sm: "2rem", md: "2.25rem" },
                                     letterSpacing: "-0.02em",
                                     lineHeight: 1.2,
@@ -354,9 +532,9 @@ function Dashboard() {
                             >
                                 Sales overview
                             </Typography>
-                            <Typography 
-                                color="text.secondary" 
-                                sx={{ 
+                            <Typography
+                                color="text.secondary"
+                                sx={{
                                     mt: 0.75,
                                     fontSize: { xs: "0.875rem", sm: "0.95rem" },
                                     maxWidth: { xs: "100%", md: 500 },
@@ -377,6 +555,7 @@ function Dashboard() {
                                 fontWeight: 600,
                                 fontSize: "0.95rem",
                                 boxShadow: "0 4px 14px rgba(25, 118, 210, 0.3)",
+                                background: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
                                 "&:hover": {
                                     boxShadow: "0 6px 20px rgba(25, 118, 210, 0.4)",
                                     transform: "translateY(-1px)",
@@ -388,30 +567,61 @@ function Dashboard() {
                         </Button>
                     </Stack>
 
-                    <Box sx={{ 
-                        display: "flex", 
-                        alignItems: "center", 
+                    <Box sx={{
+                        display: "flex",
+                        alignItems: "center",
                         justifyContent: "flex-end",
                         mb: 2,
                         mt: -1,
                     }}>
-                        <Tooltip title="Drag cards to rearrange. Last data refresh.">
-                            <Typography variant="caption" color="text.secondary" sx={{ 
-                                display: "flex", 
-                                alignItems: "center", 
+                        <MuiTooltip title="Drag cards to rearrange. Last data refresh.">
+                            <Typography variant="caption" color="text.secondary" sx={{
+                                display: "flex",
+                                alignItems: "center",
                                 gap: 0.5,
                                 fontSize: "0.75rem",
                             }}>
-                                <Box sx={{ 
-                                    width: 6, 
-                                    height: 6, 
-                                    borderRadius: "50%", 
+                                <Box sx={{
+                                    width: 6,
+                                    height: 6,
+                                    borderRadius: "50%",
                                     bgcolor: loading ? "warning.main" : "success.main",
                                 }} />
                                 Updated: {lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                             </Typography>
-                        </Tooltip>
+                        </MuiTooltip>
                     </Box>
+
+                    {dashboardFilter && (
+                        <Box sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1.5,
+                            mb: 3,
+                            p: 1.5,
+                            borderRadius: 2,
+                            bgcolor: "action.hover",
+                            border: "1px dashed",
+                            borderColor: "primary.main",
+                        }}>
+                            <FilterIcon sx={{ fontSize: 18, color: "primary.main" }} />
+                            <Typography variant="body2" fontWeight={600} color="primary.main">
+                                Filtered by:
+                            </Typography>
+                            <Chip
+                                label={dashboardFilter.label}
+                                size="small"
+                                onDelete={clearFilter}
+                                color="primary"
+                                variant="filled"
+                                sx={{ fontWeight: 600, cursor: "pointer" }}
+                                onClick={clearFilter}
+                            />
+                            <Typography variant="caption" color="text.secondary">
+                                {filteredCustomers.length} customer{filteredCustomers.length !== 1 ? "s" : ""} · {filteredTasks.length} task{filteredTasks.length !== 1 ? "s" : ""}
+                            </Typography>
+                        </Box>
+                    )}
 
                     {loading ? (
                         <Grid container spacing={3} sx={{ mb: 3 }}>
@@ -430,55 +640,9 @@ function Dashboard() {
                     ) : (
                         <Grid container spacing={3} sx={{ mb: 3 }}>
                             {orderedKpis.map((kpiId, index) => {
-                                const kpiMap = {
-                                    totalCustomers: { label: "Total Customers", value: customers.length, detail: `${a.wonCustomersCount} won`, icon: <PeopleIcon /> },
-                                    totalPipelineValue: { label: "Pipeline Value", value: money(a.pipelineValue), detail: "Excluding lost", icon: <PaidIcon />, color: "success.main" },
-                                    monthlyRevenue: { label: "Monthly Revenue", value: money(a.latestRevenue), detail: `${(a.growth || 0) >= 0 ? "+" : ""}${(a.growth || 0).toFixed(0)}% vs. previous`, icon: <TrendingUpIcon />, color: "secondary.main" },
-                                    revenueThisQuarter: { label: "Revenue This Quarter", value: money(a.revenueThisQuarter), detail: "New customers this quarter", icon: <TrendingUpIcon />, color: "success.main" },
-                                    avgDealValue: { label: "Avg Deal Value", value: money(a.avgDealValue), detail: "Based on won deals", icon: <PaidIcon />, color: "info.main" },
-                                    wonRevenue: { label: "Won Revenue", value: money(a.wonRevenue), detail: `${a.wonCustomersCount} won`, icon: <TrendingUpIcon />, color: "success.main" },
-                                    lostRevenue: { label: "Lost Revenue", value: money(a.lostRevenue), detail: `${a.lostCustomersCount} lost`, icon: <NotificationsIcon />, color: "error.main" },
-                                    revenueGrowth: { label: "Revenue Growth", value: `${(a.growth || 0).toFixed(0)}%`, detail: "Month over month", icon: <TrendingUpIcon />, color: "secondary.main" },
-                                    activeCustomers: { label: "Active Customers", value: customers.filter((c) => c.lead_status && !["New", "Lost"].includes(c.lead_status)).length, detail: "In pipeline", icon: <PeopleIcon />, color: "info.main" },
-                                    newCustomersThisMonth: { label: "New Customers", value: a.newCustomersThisMonth, detail: "Added this month", icon: <PeopleIcon />, color: "primary.main" },
-                                    returningCustomers: { label: "Returning Customers", value: "N/A", detail: "Requires history", icon: <PeopleIcon /> },
-                                    customersContactedThisWeek: { label: "Contacted This Week", value: "N/A", detail: "Requires activity log", icon: <PeopleIcon /> },
-                                    customersWithoutActivity30: { label: "No Activity 30d", value: "N/A", detail: "Requires activity log", icon: <PeopleIcon />, color: "warning.main" },
-                                    leadConversionRate: { label: "Lead Conversion", value: `${a.leadConversion}%`, detail: `${a.wonCustomersCount} of ${customers.length} won`, icon: <ArrowForwardIcon />, color: "info.main" },
-                                    winRate: { label: "Win Rate", value: `${a.winRate}%`, detail: "Won / (Won + Lost)", icon: <TrendingUpIcon />, color: "success.main" },
-                                    lossRate: { label: "Loss Rate", value: `${a.lossRate}%`, detail: "Lost / (Won + Lost)", icon: <NotificationsIcon />, color: "error.main" },
-                                    dealsWon: { label: "Deals Won", value: a.wonCustomersCount, detail: "Closed won", icon: <TrendingUpIcon />, color: "success.main" },
-                                    dealsLost: { label: "Deals Lost", value: a.lostCustomersCount, detail: "Closed lost", icon: <TrendingUpIcon />, color: "error.main" },
-                                    avgSalesCycle: { label: "Sales Cycle", value: "N/A", detail: "Requires stage history", icon: <TrendingUpIcon /> },
-                                    qualifiedLeads: { label: "Qualified Leads", value: customers.filter((c) => c.lead_status === "Qualified").length, detail: "In Qualify stage", icon: <ArrowForwardIcon />, color: "info.main" },
-                                    proposalConversionRate: { label: "Proposal Conversion", value: `${a.proposalConversionRate}%`, detail: "Proposal to Won", icon: <TrendingUpIcon />, color: "secondary.main" },
-                                    openTasks: { label: "Open Tasks", value: a.openTasks, detail: "Follow-ups requiring attention", icon: <AssignmentIcon />, color: "warning.main" },
-                                    completedTasks: { label: "Completed Tasks", value: a.completedTasks, detail: "All time", icon: <CheckCircleIcon />, color: "success.main" },
-                                    overdueTasks: { label: "Overdue", value: a.overdueTasks, detail: "Past due date", icon: <NotificationsIcon />, color: "error.main" },
-                                    tasksDueToday: { label: "Due Today", value: a.tasksDueToday, detail: "Tasks due now", icon: <AssignmentIcon />, color: "warning.main" },
-                                    tasksDueThisWeek: { label: "Due This Week", value: a.tasksDueThisWeek, detail: "Next 7 days", icon: <AssignmentIcon />, color: "info.main" },
-                                    completionRate: { label: "Completion Rate", value: `${a.completionRate}%`, detail: "Completed / Total", icon: <CheckCircleIcon />, color: "success.main" },
-                                    avgTaskCompletionTime: { label: "Avg Completion Time", value: "N/A", detail: "Requires timestamps", icon: <AssignmentIcon /> },
-                                    pipelineNew: { label: "New Leads", value: a.pipeline?.find((p) => p.stage === "New")?.customers || 0, detail: "In pipeline", icon: <PeopleIcon /> },
-                                    pipelineContacted: { label: "Contacted", value: a.pipeline?.find((p) => p.stage === "Contacted")?.customers || 0, detail: "In pipeline", icon: <PeopleIcon /> },
-                                    pipelineQualified: { label: "Qualified", value: a.pipeline?.find((p) => p.stage === "Qualified")?.customers || 0, detail: "In pipeline", icon: <PeopleIcon /> },
-                                    pipelineProposal: { label: "Proposal Sent", value: a.pipeline?.find((p) => p.stage === "Proposal")?.customers || 0, detail: "In pipeline", icon: <PeopleIcon /> },
-                                    pipelineNegotiation: { label: "Negotiation", value: a.pipeline?.find((p) => p.stage === "Negotiation")?.customers || 0, detail: "In pipeline", icon: <PeopleIcon /> },
-                                    pipelineWon: { label: "Won", value: a.pipeline?.find((p) => p.stage === "Won")?.customers || 0, detail: "In pipeline", icon: <PeopleIcon />, color: "success.main" },
-                                    pipelineLost: { label: "Lost", value: a.pipeline?.find((p) => p.stage === "Lost")?.customers || 0, detail: "In pipeline", icon: <PeopleIcon />, color: "error.main" },
-                                    aiEmailsGenerated: { label: "AI Emails", value: "N/A", detail: "Coming soon", icon: <AutoAwesomeIcon /> },
-                                    aiSummariesCreated: { label: "AI Summaries", value: "N/A", detail: "Coming soon", icon: <AutoAwesomeIcon /> },
-                                    avgLeadScore: { label: "Avg Lead Score", value: "N/A", detail: "Requires AI scoring", icon: <AutoAwesomeIcon /> },
-                                    hotLeads: { label: "Hot Leads", value: "N/A", detail: "Score > 80", icon: <AutoAwesomeIcon />, color: "error.main" },
-                                    coldLeads: { label: "Cold Leads", value: "N/A", detail: "Score < 30", icon: <AutoAwesomeIcon />, color: "info.main" },
-                                    leadsAnalyzedByAI: { label: "Leads Analyzed", value: "N/A", detail: "Requires AI data", icon: <AutoAwesomeIcon /> },
-                                    followupsDueToday: { label: "Follow-ups Due", value: a.tasksDueToday, detail: "Due today", icon: <AssignmentIcon />, color: "warning.main" },
-                                    followupsMissed: { label: "Follow-ups Missed", value: "N/A", detail: "Requires tracking", icon: <NotificationsIcon />, color: "error.main" },
-                                    customersWithoutFollowup: { label: "No Follow-up", value: "N/A", detail: "Requires tracking", icon: <PeopleIcon />, color: "warning.main" },
-                                    longestIdleLead: { label: "Longest Idle Lead", value: "N/A", detail: "Requires activity log", icon: <PeopleIcon /> },
-                                };
-                                const kpi = kpiMap[kpiId];
-                                if (!kpi) return null;
+                                const def = kpiDefinitions[kpiId];
+                                const val = getKpiValue(kpiId);
+                                if (!def || !val) return null;
                                 return (
                                     <Grid size={{ xs: 6, sm: 4, lg: 2 }} key={kpiId}>
                                         <Box
@@ -487,20 +651,17 @@ function Dashboard() {
                                             onDragOver={handleDragOver}
                                             onDrop={(e) => handleDrop(e, index)}
                                             onDragEnd={handleDragEnd}
-                                            sx={{ 
+                                            sx={{
                                                 cursor: "grab",
                                                 "&:active": { cursor: "grabbing" },
-                                                "&:hover": { 
-                                                    "& .drag-handle": { opacity: 1 }
-                                                }
                                             }}
                                         >
-                                            <MetricCard 
-                                                label={kpi.label} 
-                                                value={kpi.value} 
-                                                detail={kpi.detail} 
-                                                icon={kpi.icon} 
-                                                color={kpi.color || "primary.main"}
+                                            <MetricCard
+                                                label={def.label}
+                                                value={val.value}
+                                                detail={val.detail}
+                                                icon={def.icon}
+                                                color={def.color || "primary.main"}
                                             />
                                         </Box>
                                     </Grid>
@@ -510,97 +671,338 @@ function Dashboard() {
                     )}
 
                     <Grid container spacing={2.5}>
-                        <Grid size={{ xs: 12, lg: 8 }}>
-                            <ChartCard title="Revenue Trend" subtitle="Track revenue over time" action={<ToggleButtonGroup size="small" value={revenueRange} exclusive onChange={(e, val) => val && setRevenueRange(val)} sx={{ "& .MuiToggleButton-root": { py: 0.25, px: 1, fontSize: "0.7rem", border: `1px solid ${theme.palette.divider}` }, "& .Mui-selected": { bgcolor: "primary.main", color: "primary.contrastText" } }}><ToggleButton value="30D">30D</ToggleButton><ToggleButton value="6M">6M</ToggleButton><ToggleButton value="Q">Q</ToggleButton><ToggleButton value="1Y">1Y</ToggleButton></ToggleButtonGroup>}>
-                                <RevenueTrend data={a.revenueTrendData} loading={loading} range={revenueRange} onRangeChange={(e, val) => val && setRevenueRange(val)} />
-                            </ChartCard>
-                        </Grid>
+                        {visibleCharts.includes("revenueTrend") && (
+                            <Grid size={{ xs: 12, lg: 8 }}>
+                                <ChartCard
+                                    title="Revenue Trend"
+                                    subtitle="Track revenue over time"
+                                    action={
+                                        <ToggleButtonGroup
+                                            size="small"
+                                            value={revenueRange}
+                                            exclusive
+                                            onChange={(e, val) => val && setRevenueRange(val)}
+                                            sx={{
+                                                "& .MuiToggleButton-root": {
+                                                    py: 0.25,
+                                                    px: 1.25,
+                                                    fontSize: "0.7rem",
+                                                    fontWeight: 600,
+                                                },
+                                                "& .Mui-selected": {
+                                                    bgcolor: "primary.main",
+                                                    color: "primary.contrastText",
+                                                    "&:hover": { bgcolor: "primary.dark" },
+                                                },
+                                            }}
+                                        >
+                                            <ToggleButton value="30D">30D</ToggleButton>
+                                            <ToggleButton value="6M">6M</ToggleButton>
+                                            <ToggleButton value="Q">Q</ToggleButton>
+                                            <ToggleButton value="1Y">1Y</ToggleButton>
+                                        </ToggleButtonGroup>
+                                    }
+                                >
+                                    <RevenueTrend data={a.revenueTrendData} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
 
-                        <Grid size={{ xs: 12, lg: 4 }}>
-                            <ChartCard title="Pipeline Funnel" subtitle="Deal progression">
-                                <SalesPipelineFunnel pipeline={a.pipeline || []} loading={loading} />
-                            </ChartCard>
-                        </Grid>
+                        {visibleCharts.includes("pipelineFunnel") && (
+                            <Grid size={{ xs: 12, lg: 4 }}>
+                                <ChartCard title="Pipeline Funnel" subtitle="Deal progression">
+                                    <SalesPipelineFunnel pipeline={a.pipeline || []} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("customerGrowth") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Customer Growth" subtitle="New vs active customers">
+                                    <CustomerGrowthChart customerGrowth={a.customerGrowth} loading={loading} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("aiLeadDistribution") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="AI Lead Distribution" subtitle="Lead temperature breakdown">
+                                    <AILeadDistribution pipeline={{ hotLeads: a.pipeline?.find((p) => p.stage === "Won")?.customers || 0, warmLeads: a.pipeline?.find((p) => p.stage === "Qualified")?.customers || 0, coldLeads: a.pipeline?.find((p) => p.stage === "New")?.customers || 0 }} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("recentActivity") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Recent Activity" subtitle="Latest updates from your CRM">
+                                    <RecentActivityFeed sortedActivities={a.sortedActivities} loading={loading} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("upcomingTasks") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Upcoming Tasks" subtitle="Your next follow-ups">
+                                    <UpcomingTasksTimeline groupedUpcoming={a.groupedUpcoming} loading={loading} onViewAll={() => navigate("/tasks")} />
+                                </ChartCard>
+                            </Grid>
+                        )}
 
                         <Grid size={{ xs: 12, md: 6 }}>
-                            <ChartCard title="Customer Growth" subtitle="New vs active customers">
-                                <CustomerGrowthChart customerGrowth={a.customerGrowth} loading={loading} />
+                            <ChartCard title="Auto Follow-up Suggestions" subtitle="Leads needing attention">
+                                <FollowUpSuggestions />
                             </ChartCard>
                         </Grid>
 
-                        <Grid size={{ xs: 12, md: 6 }}>
-                            <ChartCard title="AI Lead Distribution" subtitle="Lead temperature breakdown">
-                                <AILeadDistribution pipeline={{ hotLeads: a.pipeline?.find((p) => p.stage === "Won")?.customers || 0, warmLeads: a.pipeline?.find((p) => p.stage === "Qualified")?.customers || 0, coldLeads: a.pipeline?.find((p) => p.stage === "New")?.customers || 0 }} loading={loading} />
-                            </ChartCard>
-                        </Grid>
+                        {visibleCharts.includes("activityHeatmap") && (
+                            <Grid size={{ xs: 12 }}>
+                                <ActivityHeatmap activities={activities} loading={loading} />
+                            </Grid>
+                        )}
 
-                        <Grid size={{ xs: 12, md: 6 }}>
-                            <ChartCard title="Recent Activity" subtitle="Latest updates from your CRM">
-                                <RecentActivityFeed sortedActivities={a.sortedActivities} loading={loading} />
-                            </ChartCard>
-                        </Grid>
+                        {visibleCharts.includes("customerDistribution") && (
+                            <Grid size={{ xs: 12, md: 5 }}>
+                                <ChartCard title="Customer Distribution" subtitle="Top cities">
+                                    <CustomerDistribution data={a.customerDistribution} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
 
-                        <Grid size={{ xs: 12, md: 6 }}>
-                            <ChartCard title="Upcoming Tasks" subtitle="Your next follow-ups">
-                                <UpcomingTasksTimeline groupedUpcoming={a.groupedUpcoming} loading={loading} onViewAll={() => navigate("/tasks")} />
-                            </ChartCard>
-                        </Grid>
+                        {visibleCharts.includes("revenueByStage") && (
+                            <Grid size={{ xs: 12, md: 7 }}>
+                                <ChartCard title="Revenue by Stage" subtitle="Pipeline value by stage">
+                                    <RevenueByStage stageRevenue={a.stageRevenue} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
 
-                        <Grid size={{ xs: 12 }}>
-                            <ActivityHeatmap activities={activities} loading={loading} />
-                        </Grid>
+                        {visibleCharts.includes("taskCompletion") && (
+                            <Grid size={{ xs: 12, md: 5 }}>
+                                <ChartCard title="Task Completion" subtitle="Overall task status">
+                                    <TaskCompletionDonut tasks={tasks} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
 
-                        <Grid size={{ xs: 12, md: 5 }}>
-                            <ChartCard title="Customer Distribution" subtitle="Top cities">
-                                <CustomerDistribution data={a.customerDistribution} loading={loading} />
-                            </ChartCard>
-                        </Grid>
-
-                        <Grid size={{ xs: 12, md: 7 }}>
-                            <ChartCard title="Revenue by Stage" subtitle="Pipeline value by stage">
-                                <RevenueByStage stageRevenue={a.stageRevenue} loading={loading} />
-                            </ChartCard>
-                        </Grid>
-
-                        <Grid size={{ xs: 12, md: 5 }}>
-                            <ChartCard title="Task Completion" subtitle="Overall task status">
-                                <TaskCompletionDonut tasks={tasks} loading={loading} />
-                            </ChartCard>
-                        </Grid>
-
-                        <Grid size={{ xs: 12, md: 7 }}>
-                            <ChartCard title="Lead Sources" subtitle="Where opportunities come from">
-                                <Box sx={{ height: { xs: 250, md: 260 }, position: "relative" }}>
-                                    {loading ? (
-                                        <Skeleton variant="rectangular" height={220} sx={{ borderRadius: 2 }} />
-                                    ) : (
-                                        <>
-                                            <ResponsiveContainer width="100%" height="100%">
-                                                <PieChart>
-                                                    <Pie data={a.sources || []} dataKey="value" nameKey="name" innerRadius={50} outerRadius={80} paddingAngle={4} cx="50%" cy="50%">
-                                                            {(a.sources || []).map((source, index) => <Cell key={source.name} fill={chartColors[index % chartColors.length]} stroke="none" />)}
-                                                    </Pie>
-                                                    <Tooltip content={<CustomTooltip />} />
-                                                </PieChart>
-                                            </ResponsiveContainer>
-                                {!loading && a.sources?.length > 0 && (
-                                                <Box sx={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center", pointerEvents: "none" }}>
-                                                    <Typography variant="h5" fontWeight={700}>{a.sources.reduce((sum, s) => sum + s.value, 0)}</Typography>
-                                                    <Typography variant="caption" color="text.secondary">Total</Typography>
-                                                </Box>
-                                            )}
-                                        </>
+                        {visibleCharts.includes("leadSources") && (
+                            <Grid size={{ xs: 12, md: 7 }}>
+                                <ChartCard title="Lead Sources" subtitle="Where opportunities come from">
+                                    <Box sx={{ height: { xs: 270, md: 290 }, position: "relative" }}>
+                                        {loading ? (
+                                            <Skeleton variant="rectangular" height={260} sx={{ borderRadius: 2 }} />
+                                        ) : (
+                                            <>
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <PieChart>
+                                                        <defs>
+                                                            {(a.sources || []).map((source, i) => (
+                                                                <linearGradient key={source.name} id={`srcPieGrad-${i}`} x1="0" y1="0" x2="1" y2="1">
+                                                                    <stop offset="0%" stopColor={chartColors[i % chartColors.length]} />
+                                                                    <stop offset="100%" stopColor={chartColors[(i + 1) % chartColors.length]} />
+                                                                </linearGradient>
+                                                            ))}
+                                                        </defs>
+                                                        <Pie
+                                                            data={a.sources || []}
+                                                            dataKey="value"
+                                                            nameKey="name"
+                                                            innerRadius={60}
+                                                            outerRadius={95}
+                                                            paddingAngle={3}
+                                                            cx="50%"
+                                                            cy="50%"
+                                                            stroke="none"
+                                                            animationDuration={animationConfig.duration}
+                                                            animationEasing={animationConfig.easing}
+                                                            onClick={(data) => {
+                                                                if (data && data.name) {
+                                                                    handleFilter("source", data.name, `Source: ${data.name}`);
+                                                                }
+                                                            }}
+                                                            style={{ cursor: "pointer" }}
+                                                        >
+                                                            {(a.sources || []).map((source, index) => (
+                                                                <Cell key={source.name} fill={`url(#srcPieGrad-${index})`} />
+                                                            ))}
+                                                        </Pie>
+                                                        <Tooltip content={<CustomTooltip />} />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
+                                                {!loading && a.sources?.length > 0 && (
+                                                    <Box sx={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center", pointerEvents: "none" }}>
+                                                        <Typography variant="h4" fontWeight={800} sx={{ lineHeight: 1 }}>
+                                                            {a.sources.reduce((sum, s) => sum + s.value, 0)}
+                                                        </Typography>
+                                                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: "0.7rem" }}>Total</Typography>
+                                                    </Box>
+                                                )}
+                                            </>
+                                        )}
+                                    </Box>
+                                    {!loading && a.sources?.length > 0 && (
+                                        <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>
+                                            {a.sources.slice(0, 5).map((source, index) => (
+                                                <Chip
+                                                    key={source.name}
+                                                    size="small"
+                                                    label={`${source.name}: ${source.value}`}
+                                                    sx={{
+                                                        borderLeft: `3px solid ${chartColors[index % chartColors.length]}`,
+                                                        fontWeight: 600,
+                                                        fontSize: "0.72rem",
+                                                        bgcolor: `${chartColors[index % chartColors.length]}08`,
+                                                    }}
+                                                />
+                                            ))}
+                                        </Stack>
                                     )}
-                                </Box>
-                                {!loading && a.sources?.length > 0 && (
-                                    <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mt: 2.5 }}>
-                                        {a.sources.slice(0, 5).map((source, index) => (
-                                            <Chip key={source.name} size="small" label={`${source.name}: ${source.value}`} sx={{ borderLeft: `3px solid ${chartColors[index % chartColors.length]}`, fontWeight: 500, fontSize: "0.75rem" }} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("conversionFunnel") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Conversion Funnel" subtitle="Stage-wise customer drop-off">
+                                    <ConversionFunnel pipeline={a.pipeline || []} loading={loading} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("taskStatusDistribution") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Task Status" subtitle="Pending vs completed">
+                                    <TaskStatusDistribution taskCompletion={a.taskCompletion} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("revenueBySource") && (
+                            <Grid size={{ xs: 12 }}>
+                                <ChartCard title="Revenue by Source" subtitle="Which channels drive revenue">
+                                    <RevenueBySource revenueBySource={a.revenueBySource} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("wonLostTrend") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Won vs Lost Trend" subtitle="Revenue trajectories over 6 months">
+                                    <WonLostTrend wonLostTrend={a.wonLostTrend} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("revenueForecast") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Revenue Forecast" subtitle="Weighted pipeline projection">
+                                    <RevenueForecast revenueForecast={a.revenueForecast} stageRevenue={a.stageRevenue} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("stageConversion") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Stage Conversion" subtitle="Drop-off between pipeline stages">
+                                    <StageConversion stageConversion={a.stageConversion} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("revenueByIndustry") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Revenue by Industry" subtitle="Revenue grouped by industry">
+                                    <RevenueByIndustry revenueByIndustry={a.revenueByIndustry} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {visibleCharts.includes("revenueByPriority") && (
+                            <Grid size={{ xs: 12, md: 6 }}>
+                                <ChartCard title="Revenue by Priority" subtitle="High, medium, low breakdown">
+                                    <RevenueByPriority revenueByPriority={a.revenueByPriority} loading={loading} onFilter={handleFilter} />
+                                </ChartCard>
+                            </Grid>
+                        )}
+
+                        {dashboardFilter && filteredCustomers.length > 0 && (
+                            <Grid size={{ xs: 12 }}>
+                                <ChartCard
+                                    title={`Filtered Customers (${filteredCustomers.length})`}
+                                    subtitle={`${dashboardFilter.label} — showing matching customers`}
+                                    action={
+                                        <Button size="small" onClick={() => navigate("/customers")} sx={{ textTransform: "none", fontWeight: 600 }}>
+                                            View all
+                                        </Button>
+                                    }
+                                >
+                                    <Stack spacing={1}>
+                                        {filteredCustomers.slice(0, 8).map((c) => (
+                                            <Box
+                                                key={c.id}
+                                                onClick={() => navigate(`/customers/${c.id}`)}
+                                                sx={{
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    justifyContent: "space-between",
+                                                    p: 1.5,
+                                                    borderRadius: 1.5,
+                                                    bgcolor: "action.hover",
+                                                    cursor: "pointer",
+                                                    transition: "all 0.15s",
+                                                    "&:hover": { bgcolor: "action.selected", transform: "translateX(4px)" },
+                                                }}
+                                            >
+                                                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                                                    <Box sx={{
+                                                        width: 32,
+                                                        height: 32,
+                                                        borderRadius: "50%",
+                                                        bgcolor: "primary.main",
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                        justifyContent: "center",
+                                                        color: "primary.contrastText",
+                                                        fontWeight: 700,
+                                                        fontSize: "0.75rem",
+                                                    }}>
+                                                        {(c.name || "?")[0].toUpperCase()}
+                                                    </Box>
+                                                    <Box>
+                                                        <Typography variant="body2" fontWeight={600}>{c.name}</Typography>
+                                                        <Typography variant="caption" color="text.secondary">{c.company || "—"}</Typography>
+                                                    </Box>
+                                                </Box>
+                                                <Stack direction="row" spacing={1} alignItems="center">
+                                                    {c.lead_status && (
+                                                        <Chip
+                                                            label={c.lead_status}
+                                                            size="small"
+                                                            sx={{
+                                                                height: 22,
+                                                                fontSize: "0.65rem",
+                                                                fontWeight: 600,
+                                                                bgcolor: c.lead_status === "Won" ? "success.main" : c.lead_status === "Lost" ? "error.main" : "primary.main",
+                                                                color: "white",
+                                                            }}
+                                                        />
+                                                    )}
+                                                    {c.revenue > 0 && (
+                                                        <Typography variant="caption" fontWeight={600} color="text.secondary">
+                                                            {money(c.revenue)}
+                                                        </Typography>
+                                                    )}
+                                                </Stack>
+                                            </Box>
                                         ))}
+                                        {filteredCustomers.length > 8 && (
+                                            <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center", py: 1 }}>
+                                                +{filteredCustomers.length - 8} more — click "View all" for full list
+                                            </Typography>
+                                        )}
                                     </Stack>
-                                )}
-                            </ChartCard>
-                        </Grid>
+                                </ChartCard>
+                            </Grid>
+                        )}
 
                         <Grid size={{ xs: 12 }}>
                             <Box sx={{ border: `1px solid ${theme.palette.divider}`, borderRadius: 2, overflow: "hidden" }}>

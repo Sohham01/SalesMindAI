@@ -12,6 +12,7 @@ class Task(Base):
     due_date = Column(DateTime(timezone=True))
     status = Column(String, default="Pending") # Pending, Completed
     task_type = Column(String, default="Todo") # Call, Meeting, Email, Todo
+    priority = Column(String, default="Medium") # Low, Medium, High
     customer_id = Column(Integer, ForeignKey("customers.id"), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

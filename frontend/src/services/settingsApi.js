@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-    baseURL: "http://127.0.0.1:8000",
+    baseURL: import.meta.env.VITE_API_URL || "http://127.0.0.1:8000",
 });
 
 api.interceptors.request.use(
@@ -20,6 +20,7 @@ api.interceptors.response.use(
     (error) => {
         if (error.response && error.response.status === 401) {
             localStorage.removeItem("token");
+            localStorage.removeItem("refresh_token");
             if (window.location.pathname !== "/login") {
                 window.location.href = "/login";
             }

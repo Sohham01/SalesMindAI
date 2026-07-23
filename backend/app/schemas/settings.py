@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Optional, List
 
 
 class SettingsUpdate(BaseModel):
@@ -7,7 +7,8 @@ class SettingsUpdate(BaseModel):
     default_task_view: Optional[str] = Field(default=None, pattern="^(list|month)$")
     ai_enabled: Optional[bool] = None
     currency: Optional[str] = Field(default=None, max_length=3)
-    visible_kpis: Optional[list[str]] = None
+    visible_kpis: Optional[List[str]] = None
+    visible_charts: Optional[List[str]] = None
 
 
 class PasswordChange(BaseModel):
@@ -20,11 +21,27 @@ class SettingsResponse(BaseModel):
     default_task_view: str = "list"
     ai_enabled: bool = True
     currency: str = "USD"
-    visible_kpis: list[str] = [
+    visible_kpis: List[str] = [
         "totalCustomers",
         "totalPipelineValue",
         "monthlyRevenue",
         "openTasks",
         "overdueTasks",
         "leadConversionRate",
+    ]
+    visible_charts: List[str] = [
+        "revenueTrend",
+        "pipelineFunnel",
+        "customerGrowth",
+        "aiLeadDistribution",
+        "recentActivity",
+        "upcomingTasks",
+        "activityHeatmap",
+        "customerDistribution",
+        "revenueByStage",
+        "taskCompletion",
+        "leadSources",
+        "conversionFunnel",
+        "taskStatusDistribution",
+        "revenueBySource",
     ]

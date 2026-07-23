@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.database.database import get_db
 from app.models.activity_log import ActivityLog
@@ -44,7 +44,7 @@ def get_customer_activities(customer_id: int,
 def get_recent_notifications(limit: int = 10,
                              db: Session = Depends(get_db),
                              current_user: User = Depends(get_current_user)):
-    recent_cutoff = datetime.utcnow() - timedelta(days=7)
+    recent_cutoff = datetime.now(timezone.utc) - timedelta(days=7)
     activities = db.query(ActivityLog).filter(
         ActivityLog.user_id == current_user.id,
         ActivityLog.created_at >= recent_cutoff

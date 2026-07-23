@@ -64,6 +64,22 @@ def get_default_settings() -> dict:
             "customersWithoutFollowup",
             "longestIdleLead",
         ],
+        "visible_charts": [
+            "revenueTrend",
+            "pipelineFunnel",
+            "customerGrowth",
+            "aiLeadDistribution",
+            "recentActivity",
+            "upcomingTasks",
+            "activityHeatmap",
+            "customerDistribution",
+            "revenueByStage",
+            "taskCompletion",
+            "leadSources",
+            "conversionFunnel",
+            "taskStatusDistribution",
+            "revenueBySource",
+        ],
     }
 
 
@@ -76,6 +92,7 @@ def get_or_create_settings(user: User, db: Session) -> Settings:
             ai_enabled="true",
             currency="USD",
             visible_kpis=json.dumps(get_default_settings()["visible_kpis"]),
+            visible_charts=json.dumps(get_default_settings()["visible_charts"]),
         )
         db.add(settings)
         db.commit()
@@ -91,6 +108,7 @@ def parse_settings(settings: Settings) -> dict:
         "ai_enabled": settings.ai_enabled != "false",
         "currency": settings.currency or "USD",
         "visible_kpis": json.loads(settings.visible_kpis) if settings.visible_kpis else get_default_settings()["visible_kpis"],
+        "visible_charts": json.loads(settings.visible_charts) if settings.visible_charts else get_default_settings()["visible_charts"],
     }
     return result
 
@@ -120,6 +138,8 @@ def update_settings(
         settings.currency = update_data["currency"]
     if "visible_kpis" in update_data:
         settings.visible_kpis = json.dumps(update_data["visible_kpis"])
+    if "visible_charts" in update_data:
+        settings.visible_charts = json.dumps(update_data["visible_charts"])
 
     db.commit()
     db.refresh(settings)

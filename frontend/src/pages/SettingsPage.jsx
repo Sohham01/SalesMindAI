@@ -17,12 +17,20 @@ import {
     Switch,
     TextField,
     Typography,
+    Fade,
 } from "@mui/material";
 import {
     DarkMode as DarkModeIcon,
     LightMode as LightModeIcon,
     SettingsBrightness as SystemThemeIcon,
     CheckCircle as CheckCircleIcon,
+    Palette as PaletteIcon,
+    BarChart as ChartIcon,
+    ViewKanban as KpiIcon,
+    TaskAlt as TaskIcon,
+    SmartToy as AiIcon,
+    AttachMoney as CurrencyIcon,
+    Lock as LockIcon,
 } from "@mui/icons-material";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
@@ -35,6 +43,7 @@ import { useToast } from "../contexts/ToastContext";
 const kpiGroups = [
     {
         category: "Revenue",
+        icon: <CurrencyIcon sx={{ fontSize: 18 }} />,
         items: [
             { id: "totalPipelineValue", label: "Total Pipeline Value" },
             { id: "monthlyRevenue", label: "Monthly Revenue" },
@@ -47,6 +56,7 @@ const kpiGroups = [
     },
     {
         category: "Customers",
+        icon: <KpiIcon sx={{ fontSize: 18 }} />,
         items: [
             { id: "totalCustomers", label: "Total Customers" },
             { id: "activeCustomers", label: "Active Customers" },
@@ -95,6 +105,7 @@ const kpiGroups = [
     },
     {
         category: "AI Impact",
+        icon: <AiIcon sx={{ fontSize: 18 }} />,
         items: [
             { id: "aiEmailsGenerated", label: "AI Emails Generated" },
             { id: "aiSummariesCreated", label: "AI Summaries Created" },
@@ -124,17 +135,56 @@ const currencies = [
     { code: "AUD", symbol: "A$", name: "Australian Dollar" },
 ];
 
+const chartList = [
+    { id: "revenueTrend", label: "Revenue Trend" },
+    { id: "pipelineFunnel", label: "Pipeline Funnel" },
+    { id: "customerGrowth", label: "Customer Growth" },
+    { id: "wonLostTrend", label: "Won vs Lost Trend" },
+    { id: "revenueForecast", label: "Revenue Forecast" },
+    { id: "stageConversion", label: "Stage Conversion" },
+    { id: "revenueByIndustry", label: "Revenue by Industry" },
+    { id: "revenueByPriority", label: "Revenue by Priority" },
+    { id: "aiLeadDistribution", label: "AI Lead Distribution" },
+    { id: "recentActivity", label: "Recent Activity" },
+    { id: "upcomingTasks", label: "Upcoming Tasks" },
+    { id: "activityHeatmap", label: "Activity Heatmap" },
+    { id: "customerDistribution", label: "Customer Distribution" },
+    { id: "revenueByStage", label: "Revenue by Stage" },
+    { id: "taskCompletion", label: "Task Completion" },
+    { id: "leadSources", label: "Lead Sources" },
+    { id: "conversionFunnel", label: "Conversion Funnel" },
+    { id: "taskStatusDistribution", label: "Task Status" },
+    { id: "revenueBySource", label: "Revenue by Source" },
+];
+
+function SectionCard({ title, icon, children, description }) {
+    return (
+        <Card elevation={0} sx={{ border: (theme) => `1px solid ${theme.palette.divider}`, borderRadius: 3 }}>
+            <CardContent sx={{ p: 3 }}>
+                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: description ? 0.5 : 2 }}>
+                    {icon && (
+                        <Box sx={{ color: "primary.main" }}>{icon}</Box>
+                    )}
+                    <Typography variant="h6" fontWeight={700}>{title}</Typography>
+                </Stack>
+                {description && (
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        {description}
+                    </Typography>
+                )}
+                {children}
+            </CardContent>
+        </Card>
+    );
+}
+
 function SettingsPage() {
     const { addToast } = useToast();
     const { settings: contextSettings, updateSettings, loading: settingsLoading } = useSettings();
     const { mode, setMode } = useThemeMode();
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState({ type: "", text: "" });
-    const [passwordData, setPasswordData] = useState({
-        current: "",
-        new: "",
-        confirm: "",
-    });
+    const [passwordData, setPasswordData] = useState({ current: "", new: "", confirm: "" });
     const [passwordError, setPasswordError] = useState("");
     const [searchOpen, setSearchOpen] = useState(false);
 
@@ -213,38 +263,35 @@ function SettingsPage() {
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Navbar onSearchClick={() => setSearchOpen(true)} />
                 <Container maxWidth="md" sx={{ py: 4 }}>
-                    <Typography variant="h4" fontWeight={700} sx={{ mb: 1 }}>
+                    <Typography variant="h4" fontWeight={700} sx={{ mb: 0.5 }}>
                         Settings
                     </Typography>
-                    <Typography color="text.secondary" sx={{ mb: 4 }}>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 4 }}>
                         Customize your SalesMind AI experience.
                     </Typography>
 
-                    {message.text && (
-                        <Card
-                            sx={{
-                                mb: 3,
-                                borderLeft: 4,
-                                borderColor: message.type === "success" ? "success.main" : "error.main",
-                            }}
-                        >
-                            <CardContent>
-                                <Stack direction="row" spacing={1} alignItems="center">
-                                    <CheckCircleIcon
-                                        color={message.type === "success" ? "success" : "error"}
-                                    />
-                                    <Typography>{message.text}</Typography>
-                                </Stack>
-                            </CardContent>
-                        </Card>
-                    )}
+                    <Fade in>
+                        <Stack spacing={3}>
+                            {message.text && (
+                                <Card
+                                    elevation={0}
+                                    sx={{
+                                        border: "1px solid",
+                                        borderColor: message.type === "success" ? "success.main" : "error.main",
+                                        borderRadius: 3,
+                                        bgcolor: message.type === "success" ? "success.lighter" : "error.lighter",
+                                    }}
+                                >
+                                    <CardContent sx={{ py: 2, "&:last-child": { pb: 2 } }}>
+                                        <Stack direction="row" spacing={1} alignItems="center">
+                                            <CheckCircleIcon color={message.type === "success" ? "success" : "error"} fontSize="small" />
+                                            <Typography variant="body2" fontWeight={600}>{message.text}</Typography>
+                                        </Stack>
+                                    </CardContent>
+                                </Card>
+                            )}
 
-                    <Stack spacing={3}>
-                        <Card>
-                            <CardContent>
-                                <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-                                    Theme
-                                </Typography>
+                            <SectionCard title="Appearance" icon={<PaletteIcon />} description="Choose your preferred color scheme.">
                                 <RadioGroup
                                     row
                                     value={contextSettings.theme}
@@ -253,143 +300,182 @@ function SettingsPage() {
                                         updateSettings({ ...contextSettings, theme: e.target.value });
                                     }}
                                 >
-                                    {themeOptions.map((option) => (
-                                        <FormControlLabel
-                                            key={option.value}
-                                            value={option.value}
-                                            control={<Radio />}
-                                            label={
-                                                <Stack direction="row" spacing={1} alignItems="center">
+                                    <Stack direction="row" spacing={1.5} sx={{ mt: 1 }}>
+                                        {themeOptions.map((option) => (
+                                            <Paper
+                                                key={option.value}
+                                                variant="outlined"
+                                                onClick={() => {
+                                                    setMode(option.value);
+                                                    updateSettings({ ...contextSettings, theme: option.value });
+                                                }}
+                                                sx={{
+                                                    p: 2,
+                                                    px: 3,
+                                                    cursor: "pointer",
+                                                    textAlign: "center",
+                                                    borderRadius: 2,
+                                                    border: (theme) => `2px solid ${contextSettings.theme === option.value ? theme.palette.primary.main : theme.palette.divider}`,
+                                                    bgcolor: contextSettings.theme === option.value ? "action.selected" : "background.paper",
+                                                    transition: "all 0.15s ease",
+                                                    "&:hover": { borderColor: "primary.main" },
+                                                }}
+                                            >
+                                                <Box sx={{ color: contextSettings.theme === option.value ? "primary.main" : "text.secondary", mb: 0.5 }}>
                                                     {option.icon}
-                                                    {option.label}
-                                                </Stack>
-                                            }
-                                        />
-                                    ))}
+                                                </Box>
+                                                <Typography variant="body2" fontWeight={600}>{option.label}</Typography>
+                                            </Paper>
+                                        ))}
+                                    </Stack>
                                 </RadioGroup>
-                            </CardContent>
-                        </Card>
+                            </SectionCard>
 
-                        <Card>
-                            <CardContent>
-                                <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-                                    Dashboard KPIs
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                                    Choose which KPIs appear on your dashboard.
-                                </Typography>
+                            <SectionCard title="Dashboard KPIs" icon={<KpiIcon />} description="Choose which KPIs appear on your dashboard.">
                                 {kpiGroups.map((group) => (
                                     <Box key={group.category} sx={{ mb: 2 }}>
-                                        <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1, color: "primary.main" }}>
-                                            {group.category}
-                                        </Typography>
+                                        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                                            {group.icon && <Box sx={{ color: "primary.main", display: "flex" }}>{group.icon}</Box>}
+                                            <Typography variant="subtitle2" fontWeight={700} color="primary.main">
+                                                {group.category}
+                                            </Typography>
+                                        </Stack>
                                         <Grid container spacing={1}>
-                                            {group.items.map((kpi) => (
-                                                <Grid size={{ xs: 12, sm: 6 }} key={kpi.id}>
-                                                    <Paper
-                                                        variant="outlined"
-                                                        sx={{
-                                                            p: 1.5,
-                                                            cursor: "pointer",
-                                                            bgcolor: contextSettings.visible_kpis.includes(kpi.id)
-                                                                ? "action.selected"
-                                                                : "background.paper",
-                                                            borderColor: contextSettings.visible_kpis.includes(kpi.id)
-                                                                ? "primary.main"
-                                                                : "divider",
-                                                            "&:hover": { bgcolor: "action.hover" },
-                                                        }}
-                                                        onClick={() => toggleKpi(kpi.id)}
-                                                    >
-                                                        <Stack direction="row" spacing={1} alignItems="center">
-                                                            <CheckCircleIcon
-                                                                color={
-                                                                    contextSettings.visible_kpis.includes(kpi.id)
-                                                                        ? "primary"
-                                                                        : "disabled"
-                                                                }
-                                                            />
-                                                            <Typography>{kpi.label}</Typography>
-                                                        </Stack>
-                                                    </Paper>
-                                                </Grid>
-                                            ))}
+                                            {group.items.map((kpi) => {
+                                                const active = contextSettings.visible_kpis.includes(kpi.id);
+                                                return (
+                                                    <Grid size={{ xs: 12, sm: 6 }} key={kpi.id}>
+                                                        <Paper
+                                                            variant="outlined"
+                                                            onClick={() => toggleKpi(kpi.id)}
+                                                            sx={{
+                                                                p: 1.25,
+                                                                cursor: "pointer",
+                                                                borderRadius: 2,
+                                                                bgcolor: active ? "primary.lighter" : "background.paper",
+                                                                border: (theme) => `1px solid ${active ? theme.palette.primary.main : theme.palette.divider}`,
+                                                                transition: "all 0.15s ease",
+                                                                "&:hover": { borderColor: "primary.main" },
+                                                            }}
+                                                        >
+                                                            <Stack direction="row" spacing={1} alignItems="center">
+                                                                <CheckCircleIcon
+                                                                    color={active ? "primary" : "disabled"}
+                                                                    sx={{ fontSize: 20 }}
+                                                                />
+                                                                <Typography variant="body2" fontWeight={active ? 600 : 400}>
+                                                                    {kpi.label}
+                                                                </Typography>
+                                                            </Stack>
+                                                        </Paper>
+                                                    </Grid>
+                                                );
+                                            })}
                                         </Grid>
                                     </Box>
                                 ))}
-                            </CardContent>
-                        </Card>
+                            </SectionCard>
 
-                        <Card>
-                            <CardContent>
-                                <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-                                    Tasks
-                                </Typography>
-                                <FormControl>
-                                    <FormLabel>Default task view</FormLabel>
-                                    <RadioGroup
-                                        row
-                                        value={contextSettings.default_task_view}
-                                        onChange={(e) =>
-                                            updateSettings({ ...contextSettings, default_task_view: e.target.value })
-                                        }
-                                    >
-                                        <FormControlLabel
-                                            value="list"
-                                            control={<Radio />}
-                                            label="List"
-                                        />
-                                        <FormControlLabel
-                                            value="month"
-                                            control={<Radio />}
-                                            label="Calendar"
-                                        />
-                                    </RadioGroup>
-                                </FormControl>
-                            </CardContent>
-                        </Card>
+                            <SectionCard title="Dashboard Charts" icon={<ChartIcon />} description="Choose which charts appear on your dashboard.">
+                                <Grid container spacing={1}>
+                                    {chartList.map((chart) => {
+                                        const active = contextSettings.visible_charts.includes(chart.id);
+                                        return (
+                                            <Grid size={{ xs: 12, sm: 6 }} key={chart.id}>
+                                                <Paper
+                                                    variant="outlined"
+                                                    onClick={() => {
+                                                        const newVisibleCharts = active
+                                                            ? contextSettings.visible_charts.filter((id) => id !== chart.id)
+                                                            : [...contextSettings.visible_charts, chart.id];
+                                                        updateSettings({ ...contextSettings, visible_charts: newVisibleCharts });
+                                                    }}
+                                                    sx={{
+                                                        p: 1.25,
+                                                        cursor: "pointer",
+                                                        borderRadius: 2,
+                                                        bgcolor: active ? "primary.lighter" : "background.paper",
+                                                        border: (theme) => `1px solid ${active ? theme.palette.primary.main : theme.palette.divider}`,
+                                                        transition: "all 0.15s ease",
+                                                        "&:hover": { borderColor: "primary.main" },
+                                                    }}
+                                                >
+                                                    <Stack direction="row" spacing={1} alignItems="center">
+                                                        <CheckCircleIcon color={active ? "primary" : "disabled"} sx={{ fontSize: 20 }} />
+                                                        <Typography variant="body2" fontWeight={active ? 600 : 400}>
+                                                            {chart.label}
+                                                        </Typography>
+                                                    </Stack>
+                                                </Paper>
+                                            </Grid>
+                                        );
+                                    })}
+                                </Grid>
+                            </SectionCard>
 
-                        <Card>
-                            <CardContent>
-                                <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-                                    AI Settings
-                                </Typography>
-                                <Stack spacing={2}>
-                                    <Stack
-                                        direction="row"
-                                        justifyContent="space-between"
-                                        alignItems="center"
-                                    >
-                                        <Box>
-                                            <Typography>Enable AI features</Typography>
-                                            <Typography variant="body2" color="text.secondary">
-                                                Allow AI to analyze your CRM data
-                                            </Typography>
-                                        </Box>
-                                        <Switch
-                                            checked={contextSettings.ai_enabled}
-                                            onChange={(e) =>
-                                                updateSettings({ ...contextSettings, ai_enabled: e.target.checked })
-                                            }
-                                        />
+                            <SectionCard title="Tasks" icon={<TaskIcon />} description="Set your preferred default view for the tasks page.">
+                                <RadioGroup
+                                    row
+                                    value={contextSettings.default_task_view}
+                                    onChange={(e) => updateSettings({ ...contextSettings, default_task_view: e.target.value })}
+                                >
+                                    <Stack direction="row" spacing={1.5}>
+                                        {[
+                                            { value: "list", label: "List View" },
+                                            { value: "month", label: "Calendar View" },
+                                        ].map((option) => (
+                                            <Paper
+                                                key={option.value}
+                                                variant="outlined"
+                                                onClick={() => updateSettings({ ...contextSettings, default_task_view: option.value })}
+                                                sx={{
+                                                    p: 1.5,
+                                                    px: 3,
+                                                    cursor: "pointer",
+                                                    textAlign: "center",
+                                                    borderRadius: 2,
+                                                    border: (theme) => `2px solid ${contextSettings.default_task_view === option.value ? theme.palette.primary.main : theme.palette.divider}`,
+                                                    bgcolor: contextSettings.default_task_view === option.value ? "primary.lighter" : "background.paper",
+                                                    transition: "all 0.15s ease",
+                                                    "&:hover": { borderColor: "primary.main" },
+                                                }}
+                                            >
+                                                <Typography variant="body2" fontWeight={600}>{option.label}</Typography>
+                                            </Paper>
+                                        ))}
                                     </Stack>
-                                </Stack>
-                            </CardContent>
-                        </Card>
+                                </RadioGroup>
+                            </SectionCard>
 
-                        <Card>
-                            <CardContent>
-                                <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-                                    Currency
-                                </Typography>
+                            <SectionCard title="AI Settings" icon={<AiIcon />} description="Control AI-powered features.">
+                                <Stack
+                                    direction="row"
+                                    justifyContent="space-between"
+                                    alignItems="center"
+                                    sx={{ py: 1 }}
+                                >
+                                    <Box>
+                                        <Typography fontWeight={600}>Enable AI features</Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                            Allow AI to analyze your CRM data and generate insights
+                                        </Typography>
+                                    </Box>
+                                    <Switch
+                                        checked={contextSettings.ai_enabled}
+                                        onChange={(e) => updateSettings({ ...contextSettings, ai_enabled: e.target.checked })}
+                                    />
+                                </Stack>
+                            </SectionCard>
+
+                            <SectionCard title="Currency" icon={<CurrencyIcon />} description="Set your default currency for revenue display.">
                                 <TextField
                                     select
                                     fullWidth
+                                    size="small"
                                     label="Default currency"
                                     value={contextSettings.currency}
-                                    onChange={(e) =>
-                                        updateSettings({ ...contextSettings, currency: e.target.value })
-                                    }
+                                    onChange={(e) => updateSettings({ ...contextSettings, currency: e.target.value })}
+                                    sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 }, maxWidth: 400 }}
                                 >
                                     {currencies.map((currency) => (
                                         <MenuItem key={currency.code} value={currency.code}>
@@ -397,75 +483,65 @@ function SettingsPage() {
                                         </MenuItem>
                                     ))}
                                 </TextField>
-                            </CardContent>
-                        </Card>
+                            </SectionCard>
 
-                        <Card>
-                            <CardContent>
-                                <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-                                    Change Password
-                                </Typography>
-                                <Stack spacing={2}>
+                            <SectionCard title="Change Password" icon={<LockIcon />} description="Update your account password.">
+                                <Stack spacing={2} sx={{ maxWidth: 400 }}>
                                     <TextField
                                         label="Current password"
                                         type="password"
+                                        size="small"
+                                        fullWidth
                                         value={passwordData.current}
-                                        onChange={(e) =>
-                                            setPasswordData({
-                                                ...passwordData,
-                                                current: e.target.value,
-                                            })
-                                        }
+                                        onChange={(e) => setPasswordData({ ...passwordData, current: e.target.value })}
+                                        sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                                     />
                                     <TextField
                                         label="New password"
                                         type="password"
+                                        size="small"
+                                        fullWidth
                                         value={passwordData.new}
-                                        onChange={(e) =>
-                                            setPasswordData({
-                                                ...passwordData,
-                                                new: e.target.value,
-                                            })
-                                        }
+                                        onChange={(e) => setPasswordData({ ...passwordData, new: e.target.value })}
+                                        sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                                     />
                                     <TextField
                                         label="Confirm new password"
                                         type="password"
+                                        size="small"
+                                        fullWidth
                                         value={passwordData.confirm}
-                                        onChange={(e) =>
-                                            setPasswordData({
-                                                ...passwordData,
-                                                confirm: e.target.value,
-                                            })
-                                        }
+                                        onChange={(e) => setPasswordData({ ...passwordData, confirm: e.target.value })}
+                                        sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
                                     />
                                     {passwordError && (
-                                        <Typography color="error" variant="body2">
-                                            {passwordError}
-                                        </Typography>
+                                        <Typography color="error" variant="body2">{passwordError}</Typography>
                                     )}
                                     <Button
                                         variant="contained"
+                                        size="small"
                                         onClick={handlePasswordChange}
                                         disabled={!passwordData.current || !passwordData.new}
+                                        sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600, alignSelf: "flex-start" }}
                                     >
-                                        Change Password
+                                        Update Password
                                     </Button>
                                 </Stack>
-                            </CardContent>
-                        </Card>
+                            </SectionCard>
 
-                        <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-                            <Button
-                                variant="contained"
-                                size="large"
-                                onClick={handleSave}
-                                disabled={saving}
-                            >
-                                {saving ? "Saving..." : "Save Settings"}
-                            </Button>
-                        </Box>
-                    </Stack>
+                            <Box sx={{ display: "flex", justifyContent: "flex-end", pt: 1 }}>
+                                <Button
+                                    variant="contained"
+                                    size="large"
+                                    onClick={handleSave}
+                                    disabled={saving}
+                                    sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600, px: 4 }}
+                                >
+                                    {saving ? "Saving..." : "Save Settings"}
+                                </Button>
+                            </Box>
+                        </Stack>
+                    </Fade>
                 </Container>
                 <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
             </Box>

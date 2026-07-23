@@ -1,10 +1,33 @@
 import { useMemo } from "react";
-import { Box, Stack, Typography, Skeleton, useTheme } from "@mui/material";
+import { Box, Stack, Typography, Skeleton, Tooltip as MuiTooltip, useTheme } from "@mui/material";
+import { palette } from "../config/chartTheme";
+
+const LEVELS = [0, 1, 2, 3, 4, 5];
+const LEVEL_COLORS = [
+    "action.hover",
+    "#c8e6c9",
+    "#66bb6a",
+    "#2e7d32",
+    "#1b5e20",
+    "#0d3311",
+];
 
 function ActivityHeatmap({ activities, loading }) {
     const theme = useTheme();
+    const isDark = theme.palette.mode === "dark";
 
-    const days = useMemo(() => {
+    const darkLevelColors = [
+        "rgba(255,255,255,0.06)",
+        "#1b5e20",
+        "#2e7d32",
+        "#43a047",
+        "#66bb6a",
+        "#a5d6a7",
+    ];
+
+    const colors = isDark ? darkLevelColors : LEVEL_COLORS;
+
+    const { weeks, months } = useMemo(() => {
         const map = new Map();
         const now = new Date();
         for (let i = 364; i >= 0; i--) {
@@ -18,42 +41,104 @@ function ActivityHeatmap({ activities, loading }) {
                 if (map.has(key)) map.set(key, map.get(key) + 1);
             });
         }
-        return Array.from(map.entries()).map(([date, count]) => ({ date, count }));
+
+        const entries = Array.from(map.entries()).map(([date, count]) => ({ date, count }));
+        const maxCount = Math.max(...entries.map((e) => e.count), 1);
+
+        const wks = [];
+        for (let i = 0; i < entries.length; i += 7) {
+            wks.push(entries.slice(i, i + 7));
+        }
+
+        const monthLabels = [];
+        let lastMonth = -1;
+        wks.forEach((week, wi) => {
+            const firstDate = new Date(week[0].date);
+            const m = firstDate.getMonth();
+            if (m !== lastMonth) {
+                monthLabels.push({ index: wi, label: firstDate.toLocaleString("default", { month: "short" }) });
+                lastMonth = m;
+            }
+        });
+
+        return {
+            weeks: wks.map((w) => w.map((d) => ({ ...d, intensity: d.count ? Math.min(Math.ceil((d.count / maxCount) * 5), 5) : 0 }))),
+            months: monthLabels,
+        };
     }, [activities]);
 
-    const maxCount = Math.max(...days.map((d) => d.count), 1);
-
-    if (loading) return <Skeleton variant="rectangular" height={160} sx={{ borderRadius: 2 }} />;
+    if (loading) return <Skeleton variant="rectangular" height={120} sx={{ borderRadius: 2 }} />;
 
     return (
         <Box sx={{ overflowX: "auto", pb: 1 }}>
-            <Box sx={{ display: "flex", gap: 0.5, minWidth: 600 }}>
-                {days.map((day) => {
-                    const intensity = day.count ? Math.ceil((day.count / maxCount) * 4) : 0;
-                    const color = intensity === 0 ? theme.palette.action.hover : theme.palette.primary[`${Math.min(intensity + 3, 7)}00`];
-                    return (
-                        <Box
-                            key={day.date}
-                            title={`${day.date}: ${day.count} activities`}
+            <Box sx={{ minWidth: 700 }}>
+                <Box sx={{ display: "flex", mb: 0.5, pl: 3.5 }}>
+                    {months.map((m) => (
+                        <Typography
+                            key={m.index}
+                            variant="caption"
+                            color="text.secondary"
                             sx={{
-                                width: 12,
-                                height: 12,
-                                borderRadius: 0.5,
-                                bgcolor: color,
-                                flexShrink: 0,
+                                position: "absolute",
+                                ml: `${m.index * 7 * 15 + 14}px`,
+                                fontSize: "0.65rem",
+                                fontWeight: 600,
+                            }}
+                        >
+                            {m.label}
+                        </Typography>
+                    ))}
+                </Box>
+                <Stack direction="row" spacing={0.5} alignItems="flex-start">
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, pt: 1.5 }}>
+                        {["", "Mon", "", "Wed", "", "Fri", ""].map((day, i) => (
+                            <Typography key={i} variant="caption" color="text.secondary" sx={{ fontSize: "0.6rem", height: 14, lineHeight: "14px" }}>
+                                {day}
+                            </Typography>
+                        ))}
+                    </Box>
+                    <Box sx={{ display: "flex", gap: 0.5 }}>
+                        {weeks.map((week, wi) => (
+                            <Box key={wi} sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+                                {week.map((day) => (
+                                    <MuiTooltip
+                                        key={day.date}
+                                        title={`${day.date}: ${day.count} activit${day.count === 1 ? "y" : "ies"}`}
+                                        arrow
+                                        placement="top"
+                                    >
+                                        <Box
+                                            sx={{
+                                                width: 13,
+                                                height: 13,
+                                                borderRadius: 2,
+                                                bgcolor: colors[day.intensity],
+                                                cursor: "pointer",
+                                                transition: "transform 0.15s",
+                                                "&:hover": { transform: "scale(1.3)", zIndex: 1 },
+                                            }}
+                                        />
+                                    </MuiTooltip>
+                                ))}
+                            </Box>
+                        ))}
+                    </Box>
+                </Stack>
+                <Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", mt: 1, gap: 0.5 }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: "0.65rem" }}>Less</Typography>
+                    {LEVELS.map((level) => (
+                        <Box
+                            key={level}
+                            sx={{
+                                width: 13,
+                                height: 13,
+                                borderRadius: 2,
+                                bgcolor: colors[level],
                             }}
                         />
-                    );
-                })}
-            </Box>
-            <Box sx={{ display: "flex", justifyContent: "space-between", mt: 0.5 }}>
-                <Typography variant="caption" color="text.secondary">Less</Typography>
-                <Stack direction="row" spacing={0.5}>
-                    {[0, 1, 2, 3, 4].map((level) => (
-                        <Box key={level} sx={{ width: 12, height: 12, borderRadius: 0.5, bgcolor: level === 0 ? theme.palette.action.hover : theme.palette.primary[`${Math.min(level + 3, 7)}00`] }} />
                     ))}
-                </Stack>
-                <Typography variant="caption" color="text.secondary">More</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: "0.65rem" }}>More</Typography>
+                </Box>
             </Box>
         </Box>
     );

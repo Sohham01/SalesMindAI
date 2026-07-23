@@ -23,7 +23,7 @@ nosetests.xml
 coverage.xml
 *.cover
 *.log
-.idea/
+.pytest_cache/
 
 # Node / Frontend
 frontend/node_modules/
@@ -40,17 +40,23 @@ frontend/build/
 .DS_Store
 Thumbs.db
 
-# Environment variables
+# Environment variables (NEVER commit these)
 .env
 .env.local
+.env.production
+.env.staging
 .env.*.local
+backend/.env
+frontend/.env
 
 # Testing
 frontend/coverage/
-.pytest_cache/
 
 # Misc
 *.pid
 *.seed
 *.pid.lock
 .nyc_output/
+
+# OS
+Thumbs.db

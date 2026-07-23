@@ -18,6 +18,7 @@ import {
     IconButton,
     useTheme,
     Collapse,
+    Tooltip,
 } from "@mui/material";
 import { useSidebar } from "../contexts/SidebarContext";
 
@@ -64,27 +65,28 @@ function Sidebar() {
                 >
                     <Box
                         sx={{
-                            width: 32,
-                            height: 32,
-                            borderRadius: 1.5,
-                            bgcolor: "primary.main",
+                            width: 34,
+                            height: 34,
+                            borderRadius: 2,
+                            background: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`,
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            color: "primary.contrastText",
+                            color: "#fff",
                             fontWeight: 700,
-                            fontSize: "1rem",
+                            fontSize: "0.95rem",
                             flexShrink: 0,
+                            boxShadow: `0 2px 8px ${theme.palette.primary.main}40`,
                         }}
                     >
                         S
                     </Box>
                     <Collapse in={!collapsed} orientation="horizontal" timeout={300}>
-                        <Typography 
-                            variant="h6" 
-                            fontWeight={700} 
+                        <Typography
+                            variant="h6"
+                            fontWeight={700}
                             color="text.primary"
-                            sx={{ whiteSpace: "nowrap", ml: 1 }}
+                            sx={{ whiteSpace: "nowrap", ml: 0.5 }}
                         >
                             SalesMind AI
                         </Typography>
@@ -96,86 +98,130 @@ function Sidebar() {
                 <List dense sx={{ flex: 1 }}>
                     {navItems.map((item) => (
                         <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
-                            <ListItemButton
-                                component={NavLink}
-                                to={item.path}
-                                sx={{
-                                    borderRadius: 2,
-                                    py: 1.25,
-                                    px: 1.5,
-                                    transition: "all 0.2s ease",
-                                    justifyContent: collapsed ? "center" : "flex-start",
-                                    "&:hover": {
-                                        bgcolor: "action.hover",
-                                    },
-                                    "&.Mui-selected": {
-                                        bgcolor: "primary.main",
-                                        color: "primary.contrastText",
-                                        "&:hover": {
-                                            bgcolor: "primary.dark",
-                                        },
-                                        "& .MuiListItemIcon-root": {
-                                            color: "primary.contrastText",
-                                        },
-                                    },
-                                }}
-                            >
-                                <ListItemIcon
-                                    sx={{
-                                        minWidth: collapsed ? 40 : 40,
-                                        color: "inherit",
-                                        justifyContent: "center",
-                                    }}
-                                >
-                                    {item.icon}
-                                </ListItemIcon>
-                                <Collapse in={!collapsed} orientation="horizontal" timeout={200}>
-                                    <ListItemText 
-                                        primary={item.label}
-                                        slotProps={{
-                                            primary: {
-                                                sx: {
-                                                    fontSize: "0.875rem",
-                                                    fontWeight: 500,
-                                                    whiteSpace: "nowrap",
+                            {collapsed ? (
+                                <Tooltip title={item.label} placement="right" arrow>
+                                    <ListItemButton
+                                        component={NavLink}
+                                        to={item.path}
+                                        sx={{
+                                            borderRadius: 2,
+                                            py: 1.25,
+                                            justifyContent: "center",
+                                            transition: "all 0.2s ease",
+                                            "&:hover": {
+                                                bgcolor: "action.hover",
+                                            },
+                                            "&.Mui-selected": {
+                                                bgcolor: "primary.main",
+                                                color: "primary.contrastText",
+                                                boxShadow: `0 2px 8px ${theme.palette.primary.main}40`,
+                                                "&:hover": {
+                                                    bgcolor: "primary.dark",
+                                                },
+                                                "& .MuiListItemIcon-root": {
+                                                    color: "primary.contrastText",
                                                 },
                                             },
                                         }}
-                                    />
-                                </Collapse>
-                            </ListItemButton>
+                                    >
+                                        <ListItemIcon
+                                            sx={{
+                                                minWidth: 0,
+                                                color: "inherit",
+                                                justifyContent: "center",
+                                            }}
+                                        >
+                                            {item.icon}
+                                        </ListItemIcon>
+                                    </ListItemButton>
+                                </Tooltip>
+                            ) : (
+                                <ListItemButton
+                                    component={NavLink}
+                                    to={item.path}
+                                    sx={{
+                                        borderRadius: 2,
+                                        py: 1.25,
+                                        px: 1.5,
+                                        transition: "all 0.2s ease",
+                                        "&:hover": {
+                                            bgcolor: "action.hover",
+                                        },
+                                        "&.Mui-selected": {
+                                            bgcolor: "primary.main",
+                                            color: "primary.contrastText",
+                                            boxShadow: `0 2px 8px ${theme.palette.primary.main}40`,
+                                            "&:hover": {
+                                                bgcolor: "primary.dark",
+                                            },
+                                            "& .MuiListItemIcon-root": {
+                                                color: "primary.contrastText",
+                                            },
+                                        },
+                                    }}
+                                >
+                                    <ListItemIcon
+                                        sx={{
+                                            minWidth: 40,
+                                            color: "inherit",
+                                            justifyContent: "center",
+                                        }}
+                                    >
+                                        {item.icon}
+                                    </ListItemIcon>
+                                    <Collapse in={!collapsed} orientation="horizontal" timeout={200}>
+                                        <ListItemText
+                                            primary={item.label}
+                                            slotProps={{
+                                                primary: {
+                                                    sx: {
+                                                        fontSize: "0.875rem",
+                                                        fontWeight: 500,
+                                                        whiteSpace: "nowrap",
+                                                    },
+                                                },
+                                            }}
+                                        />
+                                    </Collapse>
+                                </ListItemButton>
+                            )}
                         </ListItem>
                     ))}
                 </List>
             </Box>
 
             <Box sx={{ p: 1.5, borderTop: `1px solid ${theme.palette.divider}` }}>
-                <IconButton
-                    onClick={toggle}
-                    sx={{
-                        width: "100%",
-                        justifyContent: collapsed ? "center" : "flex-start",
-                        py: 1,
-                        borderRadius: 2,
-                        "&:hover": {
-                            bgcolor: "action.hover",
-                        },
-                    }}
-                >
-                    <ChevronLeftIcon
+                <Tooltip title={collapsed ? "Expand" : ""} placement="right" arrow>
+                    <IconButton
+                        onClick={toggle}
                         sx={{
-                            transition: "transform 0.3s ease",
-                            transform: collapsed ? "rotate(180deg)" : "rotate(0deg)",
+                            width: "100%",
+                            justifyContent: collapsed ? "center" : "flex-start",
+                            py: 1,
+                            borderRadius: 2,
+                            color: "text.secondary",
+                            "&:hover": {
+                                bgcolor: "action.hover",
+                                color: "text.primary",
+                            },
                         }}
-                    />
-                    {!collapsed && (
-                        <Collapse in={!collapsed} orientation="horizontal" timeout={200}>
-                            <Typography variant="body2" sx={{ ml: 1, fontWeight: 500 }}>
-                                Collapse
-                            </Typography>
-                        </Collapse>
-                    )}
-                </IconButton>
+                    >
+                        <ChevronLeftIcon
+                            sx={{
+                                transition: "transform 0.3s ease",
+                                transform: collapsed ? "rotate(180deg)" : "rotate(0deg)",
+                                fontSize: 20,
+                            }}
+                        />
+                        {!collapsed && (
+                            <Collapse in={!collapsed} orientation="horizontal" timeout={200}>
+                                <Typography variant="body2" sx={{ ml: 1, fontWeight: 500 }}>
+                                    Collapse
+                                </Typography>
+                            </Collapse>
+                        )}
+                    </IconButton>
+                </Tooltip>
             </Box>
         </Drawer>
     );

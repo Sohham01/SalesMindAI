@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Float, Text, ForeignKey, DateTime
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.database.database import Base
@@ -18,6 +18,9 @@ class Customer(Base):
     priority = Column(String)  # Low, Medium, High
     lead_status = Column(String)  # New, Contacted, Qualified, Proposal, Won, Lost
     revenue = Column(Float, default=0.0)
+    lead_score = Column(Integer, default=0)
+    lead_score_reasons = Column(Text, nullable=True)
+    next_best_action = Column(String, nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())

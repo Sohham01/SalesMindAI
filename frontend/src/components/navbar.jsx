@@ -2,7 +2,6 @@ import {
     AppBar,
     Toolbar,
     Typography,
-    Button,
     IconButton,
     Box,
     useTheme,
@@ -12,6 +11,10 @@ import {
     Divider,
     Badge,
     Tooltip,
+    Stack,
+    Chip,
+    CircularProgress,
+    Fade,
 } from "@mui/material";
 import { useLocation, useNavigate } from "react-router-dom";
 import LogoutIcon from "@mui/icons-material/Logout";
@@ -19,8 +22,17 @@ import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import SearchIcon from "@mui/icons-material/Search";
 import KeyboardIcon from "@mui/icons-material/Keyboard";
+import SettingsIcon from "@mui/icons-material/Settings";
+import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import { useState, useEffect } from "react";
 import api from "../services/api";
+
+const pageTitles = {
+    "/": "Dashboard",
+    "/customers": "Customers",
+    "/tasks": "Tasks & Calendar",
+    "/settings": "Settings",
+};
 
 function Navbar({ onSearchClick }) {
     const navigate = useNavigate();
@@ -32,17 +44,11 @@ function Navbar({ onSearchClick }) {
     const [loadingNotifications, setLoadingNotifications] = useState(false);
 
     const unreadCount = notifications.filter((n) => !n.read).length;
-
-    const pageTitle = pathname === "/customers" 
-        ? "Customers" 
-        : pathname === "/tasks" 
-            ? "Tasks & Calendar" 
-            : pathname === "/settings"
-                ? "Settings"
-                : "Dashboard";
+    const pageTitle = pageTitles[pathname] || "Dashboard";
 
     const handleLogout = () => {
         localStorage.removeItem("token");
+        localStorage.removeItem("refresh_token");
         navigate("/login");
     };
 
@@ -80,7 +86,6 @@ function Navbar({ onSearchClick }) {
                 onSearchClick?.();
             }
         };
-
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [onSearchClick]);
@@ -98,18 +103,16 @@ function Navbar({ onSearchClick }) {
             }}
         >
             <Toolbar sx={{ justifyContent: "space-between", minHeight: 64 }}>
-                <Typography 
-                    variant="h6" 
+                <Typography
+                    variant="h6"
                     fontWeight={700}
-                    sx={{ 
-                        fontSize: { xs: "1.1rem", sm: "1.25rem" }
-                    }}
+                    sx={{ fontSize: { xs: "1.1rem", sm: "1.25rem" } }}
                 >
                     {pageTitle}
                 </Typography>
 
                 <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                    <Tooltip title="Search (Ctrl+K)">
+                    <Tooltip title="Search (Ctrl+K)" arrow>
                         <IconButton
                             size="small"
                             onClick={onSearchClick}
@@ -121,55 +124,80 @@ function Navbar({ onSearchClick }) {
                                 px: 1.5,
                                 py: 0.5,
                                 mr: 1,
+                                gap: 0.75,
+                                "&:hover": {
+                                    borderColor: "primary.main",
+                                    bgcolor: "action.hover",
+                                },
                             }}
                         >
-                            <SearchIcon sx={{ fontSize: 18, mr: 1 }} />
-                            <Typography 
-                                variant="body2" 
-                                sx={{ 
-                                    fontSize: "0.85rem",
+                            <SearchIcon sx={{ fontSize: 18 }} />
+                            <Typography
+                                variant="body2"
+                                sx={{
+                                    fontSize: "0.8rem",
                                     color: "text.disabled",
-                                    display: { xs: "none", md: "block" }
+                                    display: { xs: "none", md: "block" },
                                 }}
                             >
                                 Search...
                             </Typography>
-                            <KeyboardIcon sx={{ fontSize: 14, ml: 1, color: "text.disabled" }} />
+                            <Box
+                                sx={{
+                                    px: 0.5,
+                                    py: 0.15,
+                                    borderRadius: 0.5,
+                                    bgcolor: "action.hover",
+                                    border: `1px solid ${theme.palette.divider}`,
+                                    display: { xs: "none", md: "flex" },
+                                    alignItems: "center",
+                                }}
+                            >
+                                <KeyboardIcon sx={{ fontSize: 12, color: "text.disabled" }} />
+                            </Box>
                         </IconButton>
                     </Tooltip>
 
-                    <Tooltip title={`${unreadCount} unread notifications`}>
-                        <IconButton 
+                    <Tooltip title={`${unreadCount} unread notifications`} arrow>
+                        <IconButton
                             size="small"
                             onClick={handleNotificationsOpen}
-                            sx={{ 
+                            sx={{
                                 display: { xs: "none", sm: "flex" },
-                                color: "text.secondary"
+                                color: "text.secondary",
+                                "&:hover": { bgcolor: "action.hover" },
                             }}
                         >
-                            <Badge badgeContent={unreadCount} color="error" sx={{ "& .MuiBadge-badge": { fontSize: "0.65rem", height: 16, minWidth: 16 } }}>
-                                <NotificationsIcon />
+                            <Badge
+                                badgeContent={unreadCount}
+                                color="error"
+                                sx={{ "& .MuiBadge-badge": { fontSize: "0.6rem", height: 16, minWidth: 16 } }}
+                            >
+                                <NotificationsIcon fontSize="small" />
                             </Badge>
                         </IconButton>
                     </Tooltip>
 
-                    <Tooltip title="Account">
+                    <Tooltip title="Account" arrow>
                         <IconButton
                             onClick={handleProfileOpen}
                             size="small"
-                            sx={{ 
+                            sx={{
                                 ml: 0.5,
                                 p: 0.5,
                                 border: `2px solid ${theme.palette.divider}`,
                                 borderRadius: 2,
+                                "&:hover": {
+                                    borderColor: "primary.main",
+                                },
                             }}
                         >
-                            <Avatar 
-                                sx={{ 
-                                    width: 28, 
-                                    height: 28, 
+                            <Avatar
+                                sx={{
+                                    width: 28,
+                                    height: 28,
                                     bgcolor: "primary.main",
-                                    fontSize: "0.85rem",
+                                    fontSize: "0.8rem",
                                     fontWeight: 600,
                                 }}
                             >
@@ -188,68 +216,78 @@ function Navbar({ onSearchClick }) {
                             sx: {
                                 mt: 1,
                                 minWidth: 320,
-                                maxWidth: 360,
-                                borderRadius: 2,
+                                maxWidth: 380,
+                                borderRadius: 3,
                                 boxShadow: theme.shadows[8],
+                                overflow: "hidden",
                             },
                         }}
                     >
-                        <Box sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                            <Typography variant="subtitle2" fontWeight={700}>
-                                Notifications
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                {unreadCount} unread
-                            </Typography>
-                        </Box>
-                        {loadingNotifications && (
-                            <Box sx={{ py: 4, textAlign: "center" }}>
-                                <Typography variant="body2" color="text.secondary">Loading...</Typography>
-                            </Box>
-                        )}
-                        {!loadingNotifications && notifications.length === 0 && (
-                            <Box sx={{ py: 4, textAlign: "center" }}>
-                                <Typography variant="body2" color="text.secondary">
-                                    No notifications yet.
+                        <Box sx={{ px: 2.5, py: 1.5, borderBottom: `1px solid ${theme.palette.divider}` }}>
+                            <Stack direction="row" justifyContent="space-between" alignItems="center">
+                                <Typography variant="subtitle2" fontWeight={700}>
+                                    Notifications
                                 </Typography>
-                            </Box>
-                        )}
-                        {notifications.map((notification) => (
-                            <MenuItem
-                                key={notification.id}
-                                onClick={handleNotificationsClose}
-                                sx={{
-                                    py: 1.5,
-                                    px: 2,
-                                    bgcolor: notification.read ? "transparent" : "action.hover",
-                                    borderBottom: `1px solid ${theme.palette.divider}`,
-                                }}
-                            >
-                                <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
-                                    <Box
-                                        sx={{
-                                            width: 8,
-                                            height: 8,
-                                            borderRadius: "50%",
-                                            bgcolor: notification.read ? "text.disabled" : "primary.main",
-                                            mt: 0.75,
-                                            flexShrink: 0,
-                                        }}
-                                    />
-                                    <Box>
-                                        <Typography
-                                            variant="body2"
-                                            sx={{
-                                                fontWeight: notification.read ? 400 : 600,
-                                                color: notification.read ? "text.secondary" : "text.primary",
-                                            }}
-                                        >
-                                            {notification.text}
-                                        </Typography>
-                                    </Box>
+                                {unreadCount > 0 && (
+                                    <Chip label={`${unreadCount} new`} size="small" color="primary" sx={{ height: 22, fontSize: "0.7rem" }} />
+                                )}
+                            </Stack>
+                        </Box>
+                        <Box sx={{ maxHeight: 320, overflow: "auto" }}>
+                            {loadingNotifications && (
+                                <Box sx={{ py: 5, textAlign: "center" }}>
+                                    <CircularProgress size={28} />
                                 </Box>
-                            </MenuItem>
-                        ))}
+                            )}
+                            {!loadingNotifications && notifications.length === 0 && (
+                                <Box sx={{ py: 5, textAlign: "center" }}>
+                                    <NotificationsIcon sx={{ fontSize: 36, color: "text.disabled", mb: 1 }} />
+                                    <Typography variant="body2" color="text.secondary">
+                                        No notifications yet
+                                    </Typography>
+                                </Box>
+                            )}
+                            {notifications.map((notification) => (
+                                <MenuItem
+                                    key={notification.id}
+                                    onClick={handleNotificationsClose}
+                                    sx={{
+                                        py: 1.5,
+                                        px: 2.5,
+                                        bgcolor: notification.read ? "transparent" : "action.hover",
+                                        "&:hover": { bgcolor: "action.hover" },
+                                    }}
+                                >
+                                    <Stack direction="row" spacing={1.5} alignItems="flex-start" sx={{ width: "100%" }}>
+                                        <FiberManualRecordIcon
+                                            sx={{
+                                                fontSize: 8,
+                                                mt: 0.75,
+                                                color: notification.read ? "text.disabled" : "primary.main",
+                                                flexShrink: 0,
+                                            }}
+                                        />
+                                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                                            <Typography
+                                                variant="body2"
+                                                sx={{
+                                                    fontWeight: notification.read ? 400 : 600,
+                                                    color: notification.read ? "text.secondary" : "text.primary",
+                                                    lineHeight: 1.4,
+                                                }}
+                                            >
+                                                {notification.text}
+                                            </Typography>
+                                            {notification.created_at && (
+                                                <Typography variant="caption" color="text.disabled">
+                                                    {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(notification.created_at))}
+                                                </Typography>
+                                            )}
+                                        </Box>
+                                    </Stack>
+                                </MenuItem>
+                            ))}
+                        </Box>
                     </Menu>
 
                     <Menu
@@ -261,32 +299,52 @@ function Navbar({ onSearchClick }) {
                         PaperProps={{
                             sx: {
                                 mt: 1,
-                                minWidth: 200,
-                                borderRadius: 2,
+                                minWidth: 220,
+                                borderRadius: 3,
                                 boxShadow: theme.shadows[8],
+                                overflow: "hidden",
                             },
                         }}
                     >
-                        <Box sx={{ px: 2, py: 1.5 }}>
-                            <Typography variant="subtitle2" fontWeight={700}>
-                                {username}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
-                                {localStorage.getItem("email") || "user@example.com"}
-                            </Typography>
+                        <Box sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${theme.palette.divider}` }}>
+                            <Stack direction="row" spacing={1.5} alignItems="center">
+                                <Avatar
+                                    sx={{
+                                        width: 36,
+                                        height: 36,
+                                        bgcolor: "primary.main",
+                                        fontSize: "0.9rem",
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    {username.charAt(0).toUpperCase()}
+                                </Avatar>
+                                <Box>
+                                    <Typography variant="subtitle2" fontWeight={700}>
+                                        {username}
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        {localStorage.getItem("email") || "user@example.com"}
+                                    </Typography>
+                                </Box>
+                            </Stack>
                         </Box>
-                        <Divider sx={{ my: 1 }} />
-                        <MenuItem onClick={() => { navigate("/settings"); handleProfileClose(); }}>
-                            <AccountCircleIcon sx={{ mr: 1.5, fontSize: 20 }} />
-                            <Typography>Profile & Settings</Typography>
-                        </MenuItem>
-                        <MenuItem 
-                            onClick={() => { handleLogout(); handleProfileClose(); }}
-                            sx={{ color: "error.main" }}
-                        >
-                            <LogoutIcon sx={{ mr: 1.5, fontSize: 20 }} />
-                            <Typography>Logout</Typography>
-                        </MenuItem>
+                        <Box sx={{ py: 0.75 }}>
+                            <MenuItem
+                                onClick={() => { navigate("/settings"); handleProfileClose(); }}
+                                sx={{ py: 1, px: 2, mx: 0.75, borderRadius: 1.5 }}
+                            >
+                                <SettingsIcon sx={{ mr: 1.5, fontSize: 20, color: "text.secondary" }} />
+                                <Typography variant="body2" fontWeight={500}>Settings</Typography>
+                            </MenuItem>
+                            <MenuItem
+                                onClick={() => { handleLogout(); handleProfileClose(); }}
+                                sx={{ py: 1, px: 2, mx: 0.75, borderRadius: 1.5, color: "error.main", "&:hover": { bgcolor: "error.lighter" } }}
+                            >
+                                <LogoutIcon sx={{ mr: 1.5, fontSize: 20 }} />
+                                <Typography variant="body2" fontWeight={500}>Sign out</Typography>
+                            </MenuItem>
+                        </Box>
                     </Menu>
                 </Box>
             </Toolbar>

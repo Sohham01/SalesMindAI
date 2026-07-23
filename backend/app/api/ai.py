@@ -1,8 +1,10 @@
 import json
 import re
 from datetime import datetime
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
@@ -25,6 +27,7 @@ from app.schemas.ai import (
     SalesInsightsResponse,
 )
 from app.services.gemini import GeminiServiceError, generate_json, generate_text
+from app.services.automations import get_follow_up_suggestions, generate_task_suggestion
 
 router = APIRouter(prefix="/ai", tags=["AI"])
 
@@ -278,3 +281,106 @@ def crm_assistant(request: AssistantRequest,
         return AssistantResponse(answer=generate_text(prompt))
     except GeminiServiceError as error:
         raise ai_error(error)
+
+
+class FollowUpSuggestion(BaseModel):
+    customer_id: int
+    customer_name: str
+    company: str | None
+    days_inactive: int
+    urgency: str
+    message: str
+    has_pending_tasks: bool
+    stage: str
+    suggested_task: str
+    suggested_type: str
+
+
+class TaskSuggestionRequest(BaseModel):
+    customer_id: int
+    task_type: str | None = None
+
+
+class TaskSuggestionResponse(BaseModel):
+    suggestion: str
+    task_type: str
+
+
+class MeetingSummarySaveRequest(BaseModel):
+    customer_id: int
+    summary: str
+    key_points: list[str]
+    action_items: list[str]
+
+
+@router.get("/follow-up-suggestions", response_model=List[FollowUpSuggestion])
+def list_follow_up_suggestions(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    customers = db.query(Customer).filter(
+        Customer.user_id == current_user.id
+    ).all()
+    tasks = db.query(Task).filter(
+        Task.user_id == current_user.id
+    ).all()
+    return get_follow_up_suggestions(customers, tasks)
+
+
+@router.post("/task-suggestion", response_model=TaskSuggestionResponse)
+def suggest_task(
+    request: TaskSuggestionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    customer = get_owned_customer(request.customer_id, db, current_user)
+    result = generate_task_suggestion(customer, request.task_type)
+    if isinstance(result, tuple):
+        suggestion, task_type = result
+    else:
+        task_type = request.task_type or "Todo"
+        suggestion = result
+    db.add(ActivityLog(
+        action="AI Task Suggestion",
+        details=f"AI suggested a {task_type} task for customer '{customer.name}'.",
+        user_id=current_user.id,
+    ))
+    db.commit()
+    return TaskSuggestionResponse(suggestion=suggestion, task_type=task_type)
+
+
+@router.post("/meeting-summary/save")
+def save_meeting_summary(
+    request: MeetingSummarySaveRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    customer = get_owned_customer(request.customer_id, db, current_user)
+
+    summary_content = f"AI Meeting Summary for {customer.name}\n\n{request.summary}\n\nKey Points:\n" + "\n".join(f"- {p}" for p in request.key_points) + "\n\nAction Items:\n" + "\n".join(f"- {a}" for a in request.action_items)
+
+    note = Note(
+        content=summary_content,
+        customer_id=customer.id,
+        user_id=current_user.id,
+    )
+    db.add(note)
+
+    for item_title in request.action_items:
+        task = Task(
+            title=item_title,
+            description="Auto-created from AI meeting summary.",
+            task_type="Todo",
+            customer_id=customer.id,
+            user_id=current_user.id,
+        )
+        db.add(task)
+
+    db.add(ActivityLog(
+        action="AI Meeting Summary Saved",
+        details=f"AI meeting summary saved as note for customer '{customer.name}'. {len(request.action_items)} follow-up task(s) created.",
+        user_id=current_user.id,
+    ))
+
+    db.commit()
+    return {"message": "Meeting summary saved and action items created.", "tasks_created": len(request.action_items)}

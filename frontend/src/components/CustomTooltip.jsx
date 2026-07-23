@@ -1,50 +1,57 @@
-import { useThemeMode } from "../contexts/ThemeContext";
-import {
-    Box,
-    Paper,
-    Stack,
-    Typography,
-} from "@mui/material";
+import { Box, Paper, Stack, Typography, useTheme } from "@mui/material";
 
 function CustomTooltip({ active, payload, label, formatter }) {
-    const { mode } = useThemeMode();
-    const isDark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const theme = useTheme();
 
-    if (!active || !payload || !payload.length) {
-        return null;
-    }
+    if (!active || !payload || !payload.length) return null;
 
     return (
         <Paper
-            elevation={8}
+            elevation={0}
             sx={{
-                bgcolor: isDark ? "#1e1e1e" : "#ffffff",
-                border: isDark ? "1px solid #333" : "1px solid #e0e0e0",
+                bgcolor: theme.palette.mode === "dark" ? "rgba(26,29,39,0.95)" : "rgba(255,255,255,0.95)",
+                border: `1px solid ${theme.palette.divider}`,
                 borderRadius: 2,
                 p: 1.5,
-                minWidth: 140,
+                minWidth: 150,
+                backdropFilter: "blur(12px)",
+                boxShadow: theme.shadows[4],
             }}
         >
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5, fontWeight: 600 }}>
-                {label}
-            </Typography>
-            <Stack spacing={0.5}>
+            {label && (
+                <Typography
+                    variant="caption"
+                    sx={{
+                        mb: 0.75,
+                        display: "block",
+                        fontWeight: 700,
+                        color: "text.secondary",
+                        textTransform: "uppercase",
+                        letterSpacing: "0.5px",
+                        fontSize: "0.65rem",
+                    }}
+                >
+                    {label}
+                </Typography>
+            )}
+            <Stack spacing={0.75}>
                 {payload.map((entry, index) => (
                     <Stack key={index} direction="row" spacing={1} alignItems="center">
                         <Box
                             sx={{
-                                width: 10,
-                                height: 10,
+                                width: 8,
+                                height: 8,
                                 borderRadius: "50%",
                                 bgcolor: entry.color,
                                 flexShrink: 0,
+                                boxShadow: `0 0 6px ${entry.color}40`,
                             }}
                         />
-                        <Typography variant="body2" color="text.primary">
-                            {entry.name}:
+                        <Typography variant="body2" color="text.secondary" sx={{ flex: 1, fontSize: "0.8rem" }}>
+                            {entry.name}
                         </Typography>
-                        <Typography variant="body2" fontWeight={600} color="text.primary">
-                            {formatter ? formatter(entry.value, entry.name) : entry.value}
+                        <Typography variant="body2" fontWeight={700} sx={{ fontSize: "0.85rem" }}>
+                            {formatter ? formatter(entry.value, entry.name) : entry.value?.toLocaleString?.() ?? entry.value}
                         </Typography>
                     </Stack>
                 ))}

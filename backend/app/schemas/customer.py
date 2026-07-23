@@ -38,6 +38,9 @@ class CustomerResponse(BaseModel):
     priority: Optional[str] = None
     lead_status: Optional[str] = None
     revenue: float
+    lead_score: int = 0
+    lead_score_reasons: Optional[str] = None
+    next_best_action: Optional[str] = None
     user_id: int
     created_at: datetime
     updated_at: datetime

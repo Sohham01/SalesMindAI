@@ -1,7 +1,9 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { settingsApi } from "../services/settingsApi";
 
 const SettingsContext = createContext();
+
+const SETTINGS_CACHE_KEY = "salesmind_settings_cache";
 
 const defaultSettings = {
     theme: "system",
@@ -55,37 +57,77 @@ const defaultSettings = {
         "customersWithoutFollowup",
         "longestIdleLead",
     ],
+    visible_charts: [
+        "revenueTrend",
+        "pipelineFunnel",
+        "customerGrowth",
+        "aiLeadDistribution",
+        "recentActivity",
+        "upcomingTasks",
+        "activityHeatmap",
+        "customerDistribution",
+        "revenueByStage",
+        "taskCompletion",
+        "leadSources",
+        "conversionFunnel",
+        "taskStatusDistribution",
+        "revenueBySource",
+        "wonLostTrend",
+        "revenueByIndustry",
+        "revenueByPriority",
+        "revenueForecast",
+        "stageConversion",
+    ],
 };
 
+function getCachedSettings() {
+    try {
+        const cached = localStorage.getItem(SETTINGS_CACHE_KEY);
+        return cached ? JSON.parse(cached) : null;
+    } catch {
+        return null;
+    }
+}
+
+function setCachedSettings(settings) {
+    try {
+        localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings));
+    } catch {
+        // Ignore quota errors
+    }
+}
+
 export function SettingsProvider({ children }) {
-    const [settings, setSettings] = useState(defaultSettings);
+    const [settings, setSettings] = useState(() => getCachedSettings() || defaultSettings);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         loadSettings();
     }, []);
 
-    const loadSettings = async () => {
+    const loadSettings = useCallback(async () => {
         try {
             const response = await settingsApi.getSettings();
             setSettings(response.data);
+            setCachedSettings(response.data);
         } catch (error) {
             console.error("Failed to load settings:", error);
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
-    const updateSettings = async (newSettings) => {
+    const updateSettings = useCallback(async (newSettings) => {
         try {
             const response = await settingsApi.updateSettings(newSettings);
             setSettings(response.data);
+            setCachedSettings(response.data);
             return response.data;
         } catch (error) {
             console.error("Failed to update settings:", error);
             throw error;
         }
-    };
+    }, []);
 
     const value = {
         settings,

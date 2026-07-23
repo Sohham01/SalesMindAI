@@ -1,35 +1,46 @@
 import { useMemo } from "react";
-import { Box, Typography, Skeleton, useTheme } from "@mui/material";
-import {
-    ResponsiveContainer,
-    BarChart,
-    Bar,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    Cell,
-} from "recharts";
+import { Box, Skeleton, useTheme } from "@mui/material";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell } from "recharts";
+import CustomTooltip from "./CustomTooltip";
+import { chartColors, animationConfig } from "../config/chartTheme";
 
-const chartColors = ["#1976d2", "#7b1fa2", "#0288d1", "#ed6c02", "#2e7d32", "#d32f2f", "#5c6bc0", "#ef5350", "#66bb6a", "#ffa726"];
-
-function CustomerDistribution({ data, loading, title = "Customer Distribution" }) {
+function CustomerDistribution({ data, loading, title = "Customer Distribution", onFilter }) {
     const theme = useTheme();
     const chartData = useMemo(() => (data || []).slice(0, 10), [data]);
 
-    if (loading) return <Skeleton variant="rectangular" height={260} sx={{ borderRadius: 2 }} />;
-    if (!chartData.length) return <Box sx={{ height: 260, display: "flex", alignItems: "center", justifyContent: "center" }}><Typography color="text.secondary">No data yet</Typography></Box>;
+    if (loading) return <Skeleton variant="rectangular" height={280} sx={{ borderRadius: 2 }} />;
+    if (!chartData.length)
+        return (
+            <Box sx={{ height: 280, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Box color="text.secondary">No data yet</Box>
+            </Box>
+        );
 
     return (
-        <Box sx={{ height: 260 }}>
+        <Box sx={{ height: 280, cursor: onFilter ? "pointer" : "default" }}>
             <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} layout="vertical">
+                <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+                    <defs>
+                        {chartData.map((_, i) => (
+                            <linearGradient key={i} id={`distGrad-${i}`} x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stopColor={chartColors[i % chartColors.length]} stopOpacity={0.7} />
+                                <stop offset="100%" stopColor={chartColors[i % chartColors.length]} stopOpacity={1} />
+                            </linearGradient>
+                        ))}
+                    </defs>
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={theme.palette.divider} />
-                    <XAxis type="number" stroke={theme.palette.text.secondary} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} allowDecimals={false} />
-                    <YAxis dataKey={title.includes("City") ? "city" : title.includes("Industry") ? "industry" : "source"} type="category" stroke={theme.palette.text.secondary} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} width={90} />
-                    <Tooltip />
-                    <Bar dataKey="customers" radius={[0, 4, 4, 0]} barSize={16}>
-                        {chartData.map((entry, index) => <Cell key={entry.city || entry.industry || entry.source} fill={chartColors[index % chartColors.length]} />)}
+                    <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} allowDecimals={false} />
+                    <YAxis dataKey="city" type="category" axisLine={false} tickLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} width={90} />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Bar dataKey="customers" radius={[0, 6, 6, 0]} barSize={18} animationDuration={animationConfig.duration} animationEasing={animationConfig.easing}>
+                        {chartData.map((entry, index) => (
+                            <Cell
+                                key={entry.city}
+                                fill={`url(#distGrad-${index})`}
+                                cursor="pointer"
+                                onClick={() => onFilter && onFilter("city", entry.city, `City: ${entry.city}`)}
+                            />
+                        ))}
                     </Bar>
                 </BarChart>
             </ResponsiveContainer>

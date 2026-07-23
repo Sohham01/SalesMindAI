@@ -1,8 +1,11 @@
+import json
 from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
 from app.models.customer import Customer
+from app.models.task import Task
+from app.models.note import Note
 from app.models.user import User
 from app.models.activity_log import ActivityLog
 from app.dependencies import get_current_user
@@ -11,11 +14,23 @@ from app.schemas.customer import (
     CustomerUpdate,
     CustomerResponse
 )
+from app.services.automations import compute_lead_score, compute_next_best_action
 
 router = APIRouter(
     prefix="/customers",
     tags=["Customers"]
 )
+
+
+def _refresh_ai_fields(customer, db):
+    tasks = db.query(Task).filter(Task.customer_id == customer.id).all()
+    notes = db.query(Note).filter(Note.customer_id == customer.id).all()
+    score, label, reasons = compute_lead_score(customer, tasks, notes)
+    action, _ = compute_next_best_action(customer)
+    customer.lead_score = score
+    customer.lead_score_reasons = json.dumps(reasons)
+    customer.next_best_action = action
+
 
 @router.post(
     "/",
@@ -49,15 +64,17 @@ def create_customer(customer: CustomerCreate,
     )
 
     db.add(new_customer)
-    
-    # Log Activity
+    db.flush()
+
+    _refresh_ai_fields(new_customer, db)
+
     log_entry = ActivityLog(
         action="Customer Created",
         details=f"Customer '{new_customer.name}' from {new_customer.company or 'No Company'} was added.",
         user_id=current_user.id
     )
     db.add(log_entry)
-    
+
     db.commit()
     db.refresh(new_customer)
 
@@ -130,7 +147,6 @@ def update_customer(customer_id: int,
             detail="Email already exists"
         )
 
-    # Log Activity if Lead Status changed
     if db_customer.lead_status != customer.lead_status:
         log_entry = ActivityLog(
             action="Stage Updated",
@@ -156,6 +172,8 @@ def update_customer(customer_id: int,
     db_customer.priority = customer.priority
     db_customer.lead_status = customer.lead_status
     db_customer.revenue = customer.revenue
+
+    _refresh_ai_fields(db_customer, db)
 
     db.commit()
     db.refresh(db_customer)
@@ -186,7 +204,6 @@ def delete_customer(customer_id: int,
             detail="Not authorized to delete this customer"
         )
 
-    # Log Activity
     log_entry = ActivityLog(
         action="Customer Deleted",
         details=f"Customer '{customer.name}' from {customer.company or 'No Company'} was deleted.",
@@ -198,5 +215,3 @@ def delete_customer(customer_id: int,
     db.commit()
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
