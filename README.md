@@ -10,38 +10,53 @@ AI-powered CRM with pipeline management, automated lead scoring, and intelligent
 
 ## Screenshots
 
-### Login & Dashboard
+### Login
+
+![Login](docs/screenshots/Login.png)
+
+### Dashboard
 
 | | |
 |---|---|
-| ![Login](docs/screenshots/01-login.png) | ![Dashboard Overview](docs/screenshots/02-dashboard.png) |
-| ![Dashboard Charts](docs/screenshots/03-dashboard-charts.png) | ![Pipeline Funnel](docs/screenshots/23-pipeline-funnel.png) |
-| ![Revenue Charts](docs/screenshots/24-revenue-charts.png) | ![Full Overview](docs/screenshots/25-overview.png) |
+| ![Dashboard 1](docs/screenshots/Dashboard-1.png) | ![Dashboard 2](docs/screenshots/Dashboard-2.png) |
+| ![Dashboard 3](docs/screenshots/Dashboard-3.png) | ![Dashboard 4](docs/screenshots/Dashboard-4.png) |
+| ![Dashboard 5](docs/screenshots/Dashboard-5.png) | ![Dashboard 6](docs/screenshots/Dashboard-6.png) |
+| ![Dashboard 7](docs/screenshots/Dashboard-7.png) | ![Dashboard 8](docs/screenshots/Dashboard-8.png) |
 
-### Customers & Pipeline
+### Customers
 
 | | |
 |---|---|
-| ![Customer List](docs/screenshots/04-customers.png) | ![Customer Drawer](docs/screenshots/05-customer-drawer.png) |
-| ![Customer AI Panel](docs/screenshots/06-customer-ai.png) | ![Activity Heatmap](docs/screenshots/18-activity-heatmap.png) |
+| ![Customer List](docs/screenshots/Customers.png) | ![Customer Drawer](docs/screenshots/Customer-Drawer.png) |
+| ![Customer Notes](docs/screenshots/Customer-Notes.png) | ![Customer Tasks](docs/screenshots/Customer-Tasks.png) |
+| ![Add Customer](docs/screenshots/Add-Customer.png) | ![Edit Customer](docs/screenshots/Edit-Customer.png) |
+
+### Tasks
+
+| | |
+|---|---|
+| ![Tasks View 1](docs/screenshots/Tasks-Format-1.png) | ![Tasks View 2](docs/screenshots/Tasks-Format-2.png) |
+| ![Create Task](docs/screenshots/Create-Task.png) | |
 
 ### AI Features
 
 | | |
 |---|---|
-| ![AI Workspace](docs/screenshots/10-ai-workspace.png) | ![AI Insights](docs/screenshots/11-ai-insights.png) |
-| ![Lead Score](docs/screenshots/12-lead-score.png) | ![Email Generator](docs/screenshots/13-email-generator.png) |
-| ![Health Analysis](docs/screenshots/14-health-analysis.png) | ![Next Action](docs/screenshots/15-next-action.png) |
-| ![Meeting Summary](docs/screenshots/16-meeting-summary.png) | ![Follow-up Suggestions](docs/screenshots/17-followup-suggestions.png) |
+| ![AI Features](docs/screenshots/AI-Features.png) | ![AI Insights 1](docs/screenshots/AI-Insights-1.png) |
+| ![AI Insights 2](docs/screenshots/AI-Insights-2.png) | |
 
-### Tasks, Settings & Import/Export
+### Settings
 
 | | |
 |---|---|
-| ![Tasks](docs/screenshots/07-tasks.png) | ![Settings](docs/screenshots/08-settings.png) |
-| ![AI Provider Settings](docs/screenshots/09-ai-settings.png) | ![Import Dialog](docs/screenshots/19-import-dialog.png) |
-| ![Export Dialog](docs/screenshots/20-export-dialog.png) | ![Search Modal](docs/screenshots/21-search-modal.png) |
-| ![Dark Mode](docs/screenshots/22-dark-mode.png) | |
+| ![Settings 1](docs/screenshots/Settings-1.png) | ![Settings 2](docs/screenshots/Settings-2.png) |
+| ![Settings 3](docs/screenshots/Settings-3.png) | |
+
+### Import & Export
+
+| | |
+|---|---|
+| ![Importer](docs/screenshots/Uploader.png) | ![Exporter](docs/screenshots/Exporter.png) |
 
 ## Tech Stack
 
