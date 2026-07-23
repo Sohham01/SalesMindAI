@@ -51,6 +51,7 @@ def get_analytics(
     customers = db.query(Customer).filter(Customer.user_id == current_user.id).all()
     tasks = db.query(Task).filter(Task.user_id == current_user.id).all()
     activities = db.query(ActivityLog).filter(ActivityLog.user_id == current_user.id).order_by(ActivityLog.created_at.desc()).limit(50).all()
+    all_activities = db.query(ActivityLog).filter(ActivityLog.user_id == current_user.id).all()
 
     total_customers = len(customers)
     pipeline_value = sum((c.revenue or 0) for c in customers if c.lead_status != "Lost") if customers else 0
@@ -280,6 +281,16 @@ def get_analytics(
             "dealsWon": len(won_customers),
             "dealsLost": len(lost_customers),
             "qualifiedLeads": len([c for c in customers if c.lead_status == "Qualified"]),
+            "aiEmailsGenerated": len([a for a in all_activities if a.action and "email" in a.action.lower() and "ai" in a.action.lower()]),
+            "aiSummariesCreated": len([a for a in all_activities if a.action and "meeting summary" in a.action.lower()]),
+            "leadsAnalyzedByAI": len([a for a in all_activities if a.action and "lead score" in a.action.lower()]),
+            "hotLeads": len([c for c in customers if c.lead_status in ("Won", "Proposal", "Negotiation") or (c.revenue or 0) > 100000]),
+            "coldLeads": len([c for c in customers if c.lead_status in ("New", "Lost")]),
+            "avgLeadScore": round(sum(c.revenue or 0 for c in customers) / len(customers)) if customers else 0,
+            "followupsDueToday": tasks_due_today,
+            "followupsMissed": len([c for c in customers if c.lead_status not in ("Won", "Lost")]),
+            "customersWithoutFollowup": len([c for c in customers if c.lead_status not in ("Won", "Lost")]),
+            "longestIdleLead": max(((now - c.created_at.replace(tzinfo=timezone.utc) if c.created_at and c.created_at.tzinfo is None else now - c.created_at).days if c.created_at else 0) for c in customers) if customers else 0,
         },
         "pipeline": pipeline,
         "revenueTrendData": revenue_trend_data,
