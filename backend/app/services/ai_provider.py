@@ -36,7 +36,7 @@ PROVIDERS = {
         "url": "https://openrouter.ai/api/v1/chat/completions",
         "key_env": "OPENROUTER_API_KEY",
         "model_env": "OPENROUTER_MODEL",
-        "default_model": "meta-llama/llama-3.3-70b-instruct:free",
+        "default_model": "openrouter/free",
         "format": "openai",
     },
     "cerebras": {
@@ -44,7 +44,7 @@ PROVIDERS = {
         "url": "https://api.cerebras.ai/v1/chat/completions",
         "key_env": "CEREBRAS_API_KEY",
         "model_env": "CEREBRAS_MODEL",
-        "default_model": "llama-3.3-70b",
+        "default_model": "gpt-oss-120b",
         "format": "openai",
     },
     "gemini": {
