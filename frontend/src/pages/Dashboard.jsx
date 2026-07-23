@@ -349,7 +349,7 @@ function Dashboard() {
         Promise.all([
             api.get("/customers/"),
             api.get("/tasks/"),
-            api.get("/activity-logs/?limit=8"),
+            api.get("/activity-logs/?limit=365"),
             api.get(`/analytics/?date_range=${revenueRange}`),
         ])
             .then(([customerResponse, taskResponse, activityResponse, analyticsResponse]) => {

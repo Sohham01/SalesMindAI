@@ -170,8 +170,43 @@ async def seed_demo_data(request: Request):
                 db.add(t)
                 tasks_created += 1
 
+        from app.models.activity_log import ActivityLog as ActivityLogModel
+        existing_activities = db.query(ActivityLogModel).filter(ActivityLogModel.user_id == user.id).count()
+        activities_created = 0
+        if existing_activities < 50:
+            activity_templates = [
+                ("Customer Created", "Added {name} to pipeline"),
+                ("Stage Updated", "{name} moved to {stage}"),
+                ("Email Sent", "Follow-up email sent to {name}"),
+                ("Call Completed", "Discovery call with {name}"),
+                ("Meeting Scheduled", "Demo meeting with {name}"),
+                ("Note Added", "Internal note on {name}"),
+                ("Task Completed", "Completed follow-up for {name}"),
+                ("Proposal Sent", "Sent proposal to {name}"),
+                ("Contract Signed", "{name} signed the agreement"),
+                ("Revenue Logged", "Recorded ${rev} revenue from {name}"),
+            ]
+            stages = ["New", "Contacted", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]
+            for _ in range(200):
+                c = random.choice(customers)
+                template = random.choice(activity_templates)
+                action = template[0]
+                details = template[1].format(
+                    name=c.name,
+                    stage=random.choice(stages),
+                    rev=f"{random.randint(5000, 200000):,}",
+                )
+                act = ActivityLogModel(
+                    action=action,
+                    details=details,
+                    user_id=user.id,
+                    created_at=now - timedelta(days=random.randint(0, 179), hours=random.randint(0, 23), minutes=random.randint(0, 59)),
+                )
+                db.add(act)
+                activities_created += 1
+
         db.commit()
-        return {"updated_customers": updated, "tasks_created": tasks_created, "total_customers": len(customers)}
+        return {"updated_customers": updated, "tasks_created": tasks_created, "activities_created": activities_created, "total_customers": len(customers)}
     except Exception as e:
         db.rollback()
         return JSONResponse(status_code=500, content={"detail": str(e)})
