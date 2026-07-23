@@ -8,6 +8,41 @@ AI-powered CRM with pipeline management, automated lead scoring, and intelligent
 - **Backend API:** [salesmindai.onrender.com](https://salesmindai.onrender.com)
 - **Login:** `demo` / `Demo1234!`
 
+## Screenshots
+
+### Login & Dashboard
+
+| | |
+|---|---|
+| ![Login](docs/screenshots/01-login.png) | ![Dashboard Overview](docs/screenshots/02-dashboard.png) |
+| ![Dashboard Charts](docs/screenshots/03-dashboard-charts.png) | ![Pipeline Funnel](docs/screenshots/23-pipeline-funnel.png) |
+| ![Revenue Charts](docs/screenshots/24-revenue-charts.png) | ![Full Overview](docs/screenshots/25-overview.png) |
+
+### Customers & Pipeline
+
+| | |
+|---|---|
+| ![Customer List](docs/screenshots/04-customers.png) | ![Customer Drawer](docs/screenshots/05-customer-drawer.png) |
+| ![Customer AI Panel](docs/screenshots/06-customer-ai.png) | ![Activity Heatmap](docs/screenshots/18-activity-heatmap.png) |
+
+### AI Features
+
+| | |
+|---|---|
+| ![AI Workspace](docs/screenshots/10-ai-workspace.png) | ![AI Insights](docs/screenshots/11-ai-insights.png) |
+| ![Lead Score](docs/screenshots/12-lead-score.png) | ![Email Generator](docs/screenshots/13-email-generator.png) |
+| ![Health Analysis](docs/screenshots/14-health-analysis.png) | ![Next Action](docs/screenshots/15-next-action.png) |
+| ![Meeting Summary](docs/screenshots/16-meeting-summary.png) | ![Follow-up Suggestions](docs/screenshots/17-followup-suggestions.png) |
+
+### Tasks, Settings & Import/Export
+
+| | |
+|---|---|
+| ![Tasks](docs/screenshots/07-tasks.png) | ![Settings](docs/screenshots/08-settings.png) |
+| ![AI Provider Settings](docs/screenshots/09-ai-settings.png) | ![Import Dialog](docs/screenshots/19-import-dialog.png) |
+| ![Export Dialog](docs/screenshots/20-export-dialog.png) | ![Search Modal](docs/screenshots/21-search-modal.png) |
+| ![Dark Mode](docs/screenshots/22-dark-mode.png) | |
+
 ## Tech Stack
 
 | Layer | Technology |
