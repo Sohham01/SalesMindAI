@@ -7,6 +7,12 @@ function StageConversion({ stageConversion, loading, onFilter }) {
     if (loading) return <Skeleton variant="rectangular" height={280} sx={{ borderRadius: 2 }} />;
 
     const data = stageConversion || [];
+    if (!data.length)
+        return (
+            <Box sx={{ height: 300, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Typography color="text.secondary">No conversion data yet</Typography>
+            </Box>
+        );
     const maxCount = Math.max(...data.map((d) => d.count), 1);
 
     return (

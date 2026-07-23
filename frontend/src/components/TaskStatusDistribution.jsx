@@ -1,4 +1,4 @@
-import { Box, Typography, Skeleton, useTheme } from "@mui/material";
+import { Box, Stack, Typography, Skeleton, useTheme } from "@mui/material";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
 import CustomTooltip from "./CustomTooltip";
 import { taskColors, animationConfig } from "../config/chartTheme";
@@ -84,6 +84,16 @@ function TaskStatusDistribution({ taskCompletion, loading, onFilter }) {
                     </Typography>
                 </Box>
             )}
+            <Stack direction="row" spacing={2} justifyContent="center" sx={{ mt: 1 }}>
+                {data.map((item) => (
+                    <Stack key={item.name} direction="row" spacing={0.5} alignItems="center">
+                        <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: item.color }} />
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: "0.7rem" }}>
+                            {item.name} ({item.value})
+                        </Typography>
+                    </Stack>
+                ))}
+            </Stack>
         </Box>
     );
 }

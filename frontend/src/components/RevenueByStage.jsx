@@ -1,4 +1,4 @@
-import { Box, Skeleton, useTheme } from "@mui/material";
+import { Box, Skeleton, Typography, useTheme } from "@mui/material";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell } from "recharts";
 import CustomTooltip from "./CustomTooltip";
 import { palette, stageColors, animationConfig } from "../config/chartTheme";
@@ -9,6 +9,12 @@ function RevenueByStage({ stageRevenue, loading, onFilter }) {
     const { format: fmt, symbol } = useCurrencyFormatter();
 
     if (loading) return <Skeleton variant="rectangular" height={280} sx={{ borderRadius: 2 }} />;
+    if (!stageRevenue?.length)
+        return (
+            <Box sx={{ height: 280, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Typography color="text.secondary">No stage revenue data</Typography>
+            </Box>
+        );
 
     return (
         <Box sx={{ height: 280, cursor: onFilter ? "pointer" : "default" }}>

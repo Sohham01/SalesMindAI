@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Box, Typography, Skeleton, useTheme } from "@mui/material";
+import { Box, Stack, Typography, Skeleton, useTheme } from "@mui/material";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
 import CustomTooltip from "./CustomTooltip";
 import { taskColors, animationConfig } from "../config/chartTheme";
@@ -18,13 +18,21 @@ function TaskCompletionDonut({ tasks, loading, onFilter }) {
             { name: "Completed", value: completed, color: taskColors.Completed },
             { name: "Pending", value: pending, color: taskColors.Pending },
             { name: "Overdue", value: overdue, color: taskColors.Overdue },
-        ].filter((d) => d.value > 0);
+        ];
     }, [tasks]);
 
+    const activeData = data.filter((d) => d.value > 0);
     const total = data.reduce((sum, item) => sum + item.value, 0) || 1;
-    const pct = Math.round(((data[0]?.value || 0) / total) * 100);
+    const completedCount = data.find((d) => d.name === "Completed")?.value || 0;
+    const pct = Math.round((completedCount / total) * 100);
 
     if (loading) return <Skeleton variant="rectangular" height={280} sx={{ borderRadius: 2 }} />;
+    if (!tasks?.length)
+        return (
+            <Box sx={{ height: 280, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Typography color="text.secondary">No tasks yet</Typography>
+            </Box>
+        );
 
     return (
         <Box sx={{ height: 280, position: "relative", cursor: onFilter ? "pointer" : "default" }}>
@@ -90,6 +98,16 @@ function TaskCompletionDonut({ tasks, loading, onFilter }) {
                     Done
                 </Typography>
             </Box>
+            <Stack direction="row" spacing={2} justifyContent="center" sx={{ mt: 1 }}>
+                {data.map((item) => (
+                    <Stack key={item.name} direction="row" spacing={0.5} alignItems="center">
+                        <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: item.color }} />
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: "0.7rem" }}>
+                            {item.name} ({item.value})
+                        </Typography>
+                    </Stack>
+                ))}
+            </Stack>
         </Box>
     );
 }

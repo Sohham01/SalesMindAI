@@ -78,7 +78,7 @@ function useAnimatedNumber(target, duration = 800) {
             setDisplay(target);
             return;
         }
-        from.current = display === "number" ? 0 : display;
+        from.current = typeof display !== "number" ? 0 : display;
         start.current = null;
         const step = (ts) => {
             if (!start.current) start.current = ts;
@@ -440,6 +440,9 @@ function Dashboard() {
             taskCompletion: d.taskCompletion || { completed: 0, pending: 0, overdue: 0 },
             wonCustomersCount: wonCustomers,
             lostCustomersCount: lostCustomers,
+            revenueTrendData: d.revenueTrendData || [],
+            revenueBySource: d.revenueBySource || [],
+            groupedUpcoming: d.upcoming || {},
             revenueByIndustry: d.revenueByIndustry || [],
             revenueByPriority: d.revenueByPriority || [],
             wonLostTrend: d.wonLostTrend || [],

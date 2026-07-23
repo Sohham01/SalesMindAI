@@ -1,5 +1,5 @@
 import { Box, Skeleton, Stack, Typography, useTheme } from "@mui/material";
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from "recharts";
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 import CustomTooltip from "./CustomTooltip";
 import { palette, animationConfig } from "../config/chartTheme";
 import { useCurrencyFormatter } from "../hooks/useCurrencyFormatter";
@@ -11,6 +11,12 @@ function RevenueForecast({ revenueForecast, stageRevenue, loading, onFilter }) {
     if (loading) return <Skeleton variant="rectangular" height={280} sx={{ borderRadius: 2 }} />;
 
     const data = (stageRevenue || []).filter((s) => s.stage !== "Won" && s.stage !== "Lost" && s.revenue > 0);
+    if (!data.length)
+        return (
+            <Box sx={{ height: 280, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Typography color="text.secondary">No pipeline revenue to forecast</Typography>
+            </Box>
+        );
     const totalProjected = revenueForecast || 0;
     const wonRevenue = (stageRevenue || []).find((s) => s.stage === "Won")?.revenue || 0;
 

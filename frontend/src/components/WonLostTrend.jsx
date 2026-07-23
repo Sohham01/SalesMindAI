@@ -9,6 +9,12 @@ function WonLostTrend({ wonLostTrend, loading, onFilter }) {
     const { symbol } = useCurrencyFormatter();
 
     if (loading) return <Skeleton variant="rectangular" height={280} sx={{ borderRadius: 2 }} />;
+    if (!wonLostTrend?.length)
+        return (
+            <Box sx={{ height: 280, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Typography color="text.secondary">No data yet</Typography>
+            </Box>
+        );
 
     return (
         <Box sx={{ height: 280, cursor: onFilter ? "pointer" : "default" }}>

@@ -12,6 +12,12 @@ function SalesPipelineFunnel({ pipeline, loading, onFilter }) {
     }, [pipeline]);
 
     if (loading) return <Skeleton variant="rectangular" height={280} sx={{ borderRadius: 2 }} />;
+    if (!pipeline?.length)
+        return (
+            <Box sx={{ height: 280, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Typography color="text.secondary">No pipeline data yet</Typography>
+            </Box>
+        );
 
     return (
         <Box sx={{ height: 280, display: "flex", flexDirection: "column", justifyContent: "center", gap: 1, px: 1 }}>

@@ -1,4 +1,4 @@
-import { Box, Skeleton, useTheme } from "@mui/material";
+import { Box, Skeleton, Typography, useTheme } from "@mui/material";
 import {
     ResponsiveContainer,
     AreaChart,
@@ -17,6 +17,12 @@ function RevenueTrend({ data, loading, onFilter }) {
     const { symbol } = useCurrencyFormatter();
 
     if (loading) return <Skeleton variant="rectangular" height={280} sx={{ borderRadius: 2 }} />;
+    if (!data?.length)
+        return (
+            <Box sx={{ height: { xs: 260, md: 300 }, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Typography color="text.secondary">No revenue data yet</Typography>
+            </Box>
+        );
 
     return (
         <Box sx={{ height: { xs: 260, md: 300 }, cursor: onFilter ? "pointer" : "default" }}>
