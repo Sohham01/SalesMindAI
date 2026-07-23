@@ -112,3 +112,68 @@ def home():
 @app.get("/health")
 def health():
     return {"status": "healthy"}
+
+
+@app.post("/admin/seed-demo-data")
+async def seed_demo_data(request: Request):
+    from datetime import datetime, timedelta, timezone
+    import random
+    from app.models.settings import Settings as SettingsModel
+    from app.models.customer import Customer as CustomerModel
+
+    auth = request.headers.get("X-Admin-Key", "")
+    if auth != os.getenv("ADMIN_SECRET_KEY", ""):
+        return JSONResponse(status_code=403, content={"detail": "Forbidden"})
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.username == "demo").first()
+        if not user:
+            return {"detail": "No demo user"}
+
+        customers = db.query(CustomerModel).filter(CustomerModel.user_id == user.id).all()
+        now = datetime.now(timezone.utc)
+        updated = 0
+        for c in customers:
+            if (c.revenue or 0) == 0:
+                c.revenue = round(random.uniform(5000, 300000), 2)
+                updated += 1
+            if not c.industry:
+                c.industry = random.choice(["Technology", "Healthcare", "Finance", "Manufacturing", "Retail", "Education"])
+            if not c.source:
+                c.source = random.choice(["Website", "Trade Show", "Email Campaign", "Referral", "LinkedIn", "Cold Call"])
+            if not c.priority:
+                c.priority = random.choice(["Low", "Medium", "High"])
+            if not c.lead_status:
+                c.lead_status = random.choice(["New", "Contacted", "Qualified", "Proposal", "Won", "Lost"])
+            if not c.city:
+                c.city = random.choice(["New York", "San Francisco", "Chicago", "Mumbai", "London"])
+            if c.created_at and (now - c.created_at.replace(tzinfo=timezone.utc) if c.created_at.tzinfo is None else now - c.created_at).days < 3:
+                c.created_at = now - timedelta(days=random.randint(10, 180))
+
+        tasks_created = 0
+        existing_tasks = db.query(Task).filter(Task.user_id == user.id).count()
+        if existing_tasks < 5:
+            task_customers = random.sample(customers, min(15, len(customers)))
+            titles = ["Follow up on proposal", "Demo call", "Send pricing sheet", "Discovery call", "Contract review", "QBR", "Follow-up email", "Product demo", "Negotiate terms", "Onboarding plan", "Check-in call", "SLA review", "Case study prep", "Tech requirements", "Budget approval"]
+            for i, c in enumerate(task_customers):
+                t = Task(
+                    title=titles[i % len(titles)],
+                    task_type=random.choice(["Email", "Call", "Meeting", "Todo"]),
+                    status=random.choice(["Pending", "Pending", "Completed"]),
+                    priority=random.choice(["Low", "Medium", "High"]),
+                    customer_id=c.id,
+                    user_id=user.id,
+                    created_at=now - timedelta(days=random.randint(1, 30)),
+                    due_date=now + timedelta(days=random.randint(-5, 14)),
+                )
+                db.add(t)
+                tasks_created += 1
+
+        db.commit()
+        return {"updated_customers": updated, "tasks_created": tasks_created, "total_customers": len(customers)}
+    except Exception as e:
+        db.rollback()
+        return JSONResponse(status_code=500, content={"detail": str(e)})
+    finally:
+        db.close()
