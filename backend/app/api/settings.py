@@ -106,6 +106,7 @@ def parse_settings(settings: Settings) -> dict:
         "theme": settings.theme or "system",
         "default_task_view": settings.default_task_view or "list",
         "ai_enabled": settings.ai_enabled != "false",
+        "ai_provider": settings.ai_provider or "auto",
         "currency": settings.currency or "USD",
         "visible_kpis": json.loads(settings.visible_kpis) if settings.visible_kpis else get_default_settings()["visible_kpis"],
         "visible_charts": json.loads(settings.visible_charts) if settings.visible_charts else get_default_settings()["visible_charts"],
@@ -134,6 +135,8 @@ def update_settings(
         settings.default_task_view = update_data["default_task_view"]
     if "ai_enabled" in update_data:
         settings.ai_enabled = "true" if update_data["ai_enabled"] else "false"
+    if "ai_provider" in update_data:
+        settings.ai_provider = update_data["ai_provider"]
     if "currency" in update_data:
         settings.currency = update_data["currency"]
     if "visible_kpis" in update_data:

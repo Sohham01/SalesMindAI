@@ -447,7 +447,7 @@ function SettingsPage() {
                                 </RadioGroup>
                             </SectionCard>
 
-                            <SectionCard title="AI Settings" icon={<AiIcon />} description="Control AI-powered features.">
+                            <SectionCard title="AI Settings" icon={<AiIcon />} description="Control AI-powered features and choose your provider.">
                                 <Stack
                                     direction="row"
                                     justifyContent="space-between"
@@ -465,6 +465,35 @@ function SettingsPage() {
                                         onChange={(e) => updateSettings({ ...contextSettings, ai_enabled: e.target.checked })}
                                     />
                                 </Stack>
+                                {contextSettings.ai_enabled && (
+                                    <Box sx={{ mt: 2 }}>
+                                        <Typography fontWeight={600} sx={{ mb: 1 }}>AI Provider</Typography>
+                                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                                            Select your primary provider. If it fails, requests automatically fall back to the next available one.
+                                        </Typography>
+                                        <TextField
+                                            select
+                                            fullWidth
+                                            size="small"
+                                            label="Provider"
+                                            value={contextSettings.ai_provider || "auto"}
+                                            onChange={(e) => updateSettings({ ...contextSettings, ai_provider: e.target.value })}
+                                            sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 }, maxWidth: 400 }}
+                                        >
+                                            {[
+                                                { value: "auto", label: "Auto (recommended)" },
+                                                { value: "groq", label: "Groq" },
+                                                { value: "openrouter", label: "OpenRouter" },
+                                                { value: "cerebras", label: "Cerebras" },
+                                                { value: "gemini", label: "Gemini" },
+                                            ].map((option) => (
+                                                <MenuItem key={option.value} value={option.value}>
+                                                    {option.label}
+                                                </MenuItem>
+                                            ))}
+                                        </TextField>
+                                    </Box>
+                                )}
                             </SectionCard>
 
                             <SectionCard title="Currency" icon={<CurrencyIcon />} description="Set your default currency for revenue display.">

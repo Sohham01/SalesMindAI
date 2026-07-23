@@ -9,6 +9,7 @@ const defaultSettings = {
     theme: "system",
     default_task_view: "list",
     ai_enabled: true,
+    ai_provider: "auto",
     currency: "USD",
     visible_kpis: [
         "totalCustomers",

@@ -13,5 +13,6 @@ class Settings(Base):
     currency = Column(String, default="USD")
     visible_kpis = Column(Text, nullable=True)
     visible_charts = Column(Text, nullable=True)
+    ai_provider = Column(String, default="auto")
 
     owner = relationship("User", back_populates="settings_record")
