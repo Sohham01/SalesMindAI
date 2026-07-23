@@ -35,6 +35,15 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting SalesMind AI backend...")
+    try:
+        from alembic.config import Config
+        from alembic import command as alembic_cmd
+        alembic_cfg = Config("alembic.ini")
+        alembic_cfg.set_main_option("script_location", "alembic")
+        alembic_cmd.upgrade(alembic_cfg, "head")
+        logger.info("Database migrations applied.")
+    except Exception as e:
+        logger.warning(f"Migration skipped: {e}")
     db = SessionLocal()
     try:
         users = db.query(User).all()
