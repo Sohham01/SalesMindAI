@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 from datetime import datetime
 from typing import List
@@ -6,6 +7,8 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 from app.database.database import get_db
 from app.dependencies import get_current_user
@@ -64,11 +67,12 @@ def ai_error(error: GeminiServiceError) -> HTTPException:
 
 def direct_crm_answer(question: str, customers: list[Customer], tasks: list[Task], activities: list[ActivityLog]) -> str | None:
     """Handle common CRM questions deterministically before asking the LLM."""
+    from datetime import timezone
     normalized = question.lower().strip()
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
 
     if "overdue" in normalized and "task" in normalized:
-        overdue = [task for task in tasks if task.status != "Completed" and task.due_date and task.due_date.replace(tzinfo=None) < now]
+        overdue = [task for task in tasks if task.status != "Completed" and task.due_date and task.due_date.replace(tzinfo=None) < now.replace(tzinfo=None)]
         if not overdue:
             return "You have no overdue tasks."
         customer_names = {customer.id: customer.name for customer in customers}
@@ -258,7 +262,11 @@ def generate_insights(db: Session = Depends(get_db), current_user: User = Depend
     try:
         return SalesInsightsResponse.model_validate(generate_json(prompt, schema))
     except GeminiServiceError as error:
+        logger.error("Gemini insights error for user %s: %s", current_user.id, error)
         raise ai_error(error)
+    except Exception as error:
+        logger.error("Unexpected error generating insights for user %s: %s", current_user.id, error, exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to generate insights. Please try again.")
 
 
 @router.post("/assistant", response_model=AssistantResponse)

@@ -14,10 +14,10 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("customers", sa.Column("lead_score", sa.Integer(), server_default="0"))
-    op.add_column("customers", sa.Column("lead_score_reasons", sa.Text(), nullable=True))
-    op.add_column("customers", sa.Column("next_best_action", sa.String(), nullable=True))
-    op.add_column("tasks", sa.Column("priority", sa.String(), server_default="Medium"))
+    op.execute("ALTER TABLE customers ADD COLUMN IF NOT EXISTS lead_score INTEGER DEFAULT 0")
+    op.execute("ALTER TABLE customers ADD COLUMN IF NOT EXISTS lead_score_reasons TEXT")
+    op.execute("ALTER TABLE customers ADD COLUMN IF NOT EXISTS next_best_action VARCHAR")
+    op.execute("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS priority VARCHAR DEFAULT 'Medium'")
 
 
 def downgrade() -> None:

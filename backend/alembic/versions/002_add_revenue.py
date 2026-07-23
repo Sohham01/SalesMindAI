@@ -14,8 +14,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("customers", sa.Column("revenue", sa.Float(), server_default="0"))
+    op.execute("ALTER TABLE customers ADD COLUMN IF NOT EXISTS revenue FLOAT DEFAULT 0")
 
 
 def downgrade() -> None:
-    op.drop_column("customers", "revenue")
+    pass
