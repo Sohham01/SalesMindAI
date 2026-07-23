@@ -1,6 +1,107 @@
+<div align="center">
+
 # SalesMindAI
 
-AI-powered CRM with pipeline management, automated lead scoring, and intelligent sales insights.
+### AI-powered CRM with pipeline management, automated lead scoring, and intelligent sales insights.
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-sales--mind--ai--lemon.vercel.app-blue?style=for-the-badge&logo=vercel)](https://sales-mind-ai-lemon.vercel.app)
+[![Backend API](https://img.shields.io/badge/Backend%20API-salesmindai.onrender.com-green?style=for-the-badge&logo=render)](https://salesmindai.onrender.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
+
+![Dashboard Hero](docs/screenshots/Dashboard-1.png)
+
+</div>
+
+---
+
+## Why SalesMind AI?
+
+Most CRM tools force you to choose between simplicity and intelligence. SalesMind AI gives you both.
+
+| Problem | How SalesMind AI Solves It |
+|---------|---------------------------|
+| **Scattered customer data** | Unified pipeline with search, filter, and stage-based views — everything in one place |
+| **Guessing which leads to prioritize** | Deterministic lead scoring auto-computed on every update, plus AI-scored deep analysis on demand |
+| **Missing follow-ups** | Auto-detection of inactive leads with urgency-ranked suggestions and one-click task creation |
+| **Time wasted on repetitive emails** | AI generates professional follow-up emails tailored to each customer's stage and context |
+| **No visibility into pipeline health** | 19 interactive charts, 40+ KPIs, revenue forecasts, and conversion funnels updated in real time |
+| **AI vendor lock-in** | Multi-provider fallback chain (Groq, OpenRouter, Cerebras, Gemini) — works with whatever keys you have |
+| **Complex setup** | One-command deploy to Vercel + Render, auto-migrations on startup, demo data seeded instantly |
+
+SalesMind AI is built for small sales teams and solo founders who want the power of an enterprise CRM without the enterprise price tag or complexity.
+
+---
+
+## Project Statistics
+
+| Metric | Value |
+|--------|-------|
+| Lines of Code | **10,400+** |
+| Backend (Python) | **2,600+** lines across 9 API modules |
+| Frontend (React) | **7,800+** lines across 35 components |
+| API Endpoints | **25+** REST endpoints |
+| Dashboard Charts | **19** interactive visualizations |
+| KPI Cards | **40+** configurable metrics |
+| AI Features | **9** distinct AI-powered tools |
+| Database Models | **6** SQLAlchemy models |
+| Migrations | Auto-applied on startup via Alembic |
+| AI Providers | **4** with automatic fallback |
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                        Frontend (Vercel)                        │
+│                  React 19 · Vite 8 · MUI 9 · Recharts          │
+│                                                                 │
+│   ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐         │
+│   │Dashboard │ │Customers │ │  Tasks   │ │ Settings │         │
+│   │19 charts │ │  CRUD +  │ │  Kanban  │ │ AI, KPI, │         │
+│   │ 40+ KPIs │ │  Drawer  │ │ Calendar │ │  Theme   │         │
+│   └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘         │
+│        └────────────┴────────────┴────────────┘                │
+│                          │ Axios + JWT refresh                 │
+└──────────────────────────┼─────────────────────────────────────┘
+                           │ HTTPS
+┌──────────────────────────┼─────────────────────────────────────┐
+│                    Backend (Render)                             │
+│              FastAPI · SQLAlchemy · Alembic · Pydantic          │
+│                                                                 │
+│   ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐         │
+│   │   Auth   │ │Customer  │ │Analytics │ │ Settings │         │
+│   │JWT + IP  │ │  CRUD +  │ │ 19 chart │ │ AI, KPI, │         │
+│   │rate limit│ │  scoring │ │  engines │ │  theme   │         │
+│   └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘         │
+│        └────────────┴────────────┴────────────┘                │
+│                          │                                      │
+│              ┌───────────┴───────────┐                         │
+│              │   AI Provider Chain   │                         │
+│              │ Groq → OpenRouter →   │                         │
+│              │ Cerebras → Gemini     │                         │
+│              └───────────┬───────────┘                         │
+│                          │                                      │
+└──────────────────────────┼─────────────────────────────────────┘
+                           │
+┌──────────────────────────┼─────────────────────────────────────┐
+│               PostgreSQL (Neon)                                 │
+│         customers · tasks · notes · activity_logs · users · settings │
+│                     Alembic migrations                          │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Request Flow
+
+1. **User action** → React component calls `api.get/post`
+2. **Axios interceptor** attaches JWT access token from localStorage
+3. **FastAPI middleware** validates CORS, routes to endpoint
+4. **`get_current_user`** decodes JWT, checks token type is `"access"`, fetches user
+5. **Business logic** runs (auto-scoring, smart priority, analytics computation)
+6. **AI calls** (if triggered) hit the provider chain: Groq → OpenRouter → Cerebras → Gemini
+7. **Response** returned → frontend updates state → UI re-renders
+
+---
 
 ## Live Demo
 
