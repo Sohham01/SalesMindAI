@@ -125,7 +125,7 @@ def get_analytics(
     industry_revenue = defaultdict(float)
     industry_counts = defaultdict(int)
     for c in customers:
-        ind = c.source or "Other"
+        ind = c.industry or "Other"
         industry_revenue[ind] += c.revenue or 0
         industry_counts[ind] += 1
     revenueByIndustry = [{"industry": k, "revenue": v, "count": industry_counts[k]} for k, v in sorted(industry_revenue.items(), key=lambda x: x[1], reverse=True)]
