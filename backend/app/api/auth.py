@@ -1,7 +1,7 @@
 import time
 from collections import defaultdict
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
@@ -34,6 +34,13 @@ def _check_rate_limit(ip: str):
         )
 
 
+def _get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 @router.post("/register")
 def register(user: UserCreate, db: Session = Depends(get_db)):
     existing_user = db.query(User).filter(
@@ -61,18 +68,19 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=Token)
-def login(user: UserLogin, db: Session = Depends(get_db)):
-    _check_rate_limit(user.username)
+def login(user: UserLogin, request: Request, db: Session = Depends(get_db)):
+    client_ip = _get_client_ip(request)
+    _check_rate_limit(client_ip)
 
     db_user = db.query(User).filter(User.username == user.username).first()
     if not db_user or not verify_password(user.password, db_user.hashed_password):
-        _login_attempts[user.username].append(time.time())
+        _login_attempts[client_ip].append(time.time())
         raise HTTPException(
             status_code=401,
             detail="Invalid username or password",
         )
 
-    _login_attempts[user.username].clear()
+    _login_attempts[client_ip].clear()
 
     access_token = create_access_token({"sub": db_user.username})
     refresh_token = create_refresh_token({"sub": db_user.username})

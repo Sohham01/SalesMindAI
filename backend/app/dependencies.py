@@ -22,7 +22,8 @@ def get_current_user(
     try:
         payload = decode_token(token)
         username = payload.get("sub")
-        if username is None:
+        token_type = payload.get("type")
+        if username is None or token_type != "access":
             raise credentials_exception
     except JWTError:
         raise credentials_exception

@@ -217,7 +217,8 @@ async def seed_demo_data(request: Request):
         db.commit()
         return {"updated_customers": updated, "tasks_created": tasks_created, "activities_created": activities_created, "total_customers": len(customers)}
     except Exception as e:
+        logger.error(f"Seed failed: {e}", exc_info=True)
         db.rollback()
-        return JSONResponse(status_code=500, content={"detail": str(e)})
+        return JSONResponse(status_code=500, content={"detail": "Seed failed. Check server logs for details."})
     finally:
         db.close()

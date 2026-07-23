@@ -286,7 +286,7 @@ def get_analytics(
             "leadsAnalyzedByAI": len([a for a in all_activities if a.action and "lead score" in a.action.lower()]),
             "hotLeads": len([c for c in customers if c.lead_status in ("Won", "Proposal", "Negotiation") or (c.revenue or 0) > 100000]),
             "coldLeads": len([c for c in customers if c.lead_status in ("New", "Lost")]),
-            "avgLeadScore": round(sum(c.revenue or 0 for c in customers) / len(customers)) if customers else 0,
+            "avgLeadScore": round(sum(c.lead_score or 0 for c in customers) / len(customers)) if customers else 0,
             "followupsDueToday": tasks_due_today,
             "followupsMissed": len([c for c in customers if c.lead_status not in ("Won", "Lost")]),
             "customersWithoutFollowup": len([c for c in customers if c.lead_status not in ("Won", "Lost")]),

@@ -1,6 +1,6 @@
 import io
 import math
-import traceback
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, File, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
@@ -11,8 +11,12 @@ from app.dependencies import get_current_user
 from app.models.customer import Customer
 from app.models.user import User
 from app.models.activity_log import ActivityLog
+from app.schemas.import_export import ImportConfirmRequest
 
 router = APIRouter(prefix="/customers", tags=["ImportExport"])
+logger = logging.getLogger(__name__)
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 
 REQUIRED_COLUMNS = ["name", "email"]
 OPTIONAL_COLUMNS = ["company", "phone", "city", "industry", "source", "priority", "lead_status", "revenue"]
@@ -74,8 +78,11 @@ async def import_customers_preview(
     if not file.filename:
         raise HTTPException(status_code=400, detail="Filename is required")
 
+    contents = await file.read()
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File too large. Maximum size is 5 MB.")
+
     try:
-        contents = await file.read()
         if file.filename.endswith(".csv"):
             df = pd.read_csv(io.BytesIO(contents))
         elif file.filename.endswith((".xlsx", ".xls")):
@@ -130,12 +137,12 @@ async def import_customers_preview(
 
 @router.post("/import/confirm")
 def import_customers_confirm(
-    import_data: dict,
+    import_data: ImportConfirmRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     try:
-        validation_results = import_data.get("validation_results", [])
+        validation_results = import_data.validation_results
         if not validation_results:
             raise HTTPException(status_code=400, detail="No data to import")
 
@@ -145,10 +152,6 @@ def import_customers_confirm(
 
         existing_emails = {
             c.email.lower() for c in db.query(Customer).filter(Customer.user_id == current_user.id).all()
-        }
-
-        all_existing_emails = {
-            c.email.lower() for c in db.query(Customer).all()
         }
 
         imported = 0
@@ -165,7 +168,7 @@ def import_customers_confirm(
             data = row_result.get("data", {})
             email = str(data.get("email", "")).strip().lower()
 
-            if not email or email in all_existing_emails:
+            if not email or email in existing_emails:
                 skipped += 1
                 continue
 
@@ -191,7 +194,6 @@ def import_customers_confirm(
             )
             db.add(customer)
             existing_emails.add(email)
-            all_existing_emails.add(email)
             imported += 1
 
         if imported > 0:
@@ -213,8 +215,8 @@ def import_customers_confirm(
     except HTTPException:
         raise
     except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Import confirm failed")
+        raise HTTPException(status_code=500, detail="Import failed. Please check your data and try again.")
 
 
 @router.get("/export/csv")
