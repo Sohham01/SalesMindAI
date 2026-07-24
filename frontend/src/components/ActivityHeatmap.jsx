@@ -71,7 +71,7 @@ function ActivityHeatmap({ activities, loading }) {
 
     return (
         <Box sx={{ overflowX: "auto", pb: 1 }}>
-            <Box sx={{ minWidth: 700 }}>
+            <Box sx={{ width: "100%", minWidth: 0 }}>
                 <Box sx={{ display: "flex", mb: 0.5, pl: 3.5 }}>
                     {months.map((m) => (
                         <Typography
@@ -90,16 +90,16 @@ function ActivityHeatmap({ activities, loading }) {
                     ))}
                 </Box>
                 <Stack direction="row" spacing={0.5} alignItems="flex-start">
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, pt: 1.5 }}>
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, pt: 1.5, flexShrink: 0 }}>
                         {["", "Mon", "", "Wed", "", "Fri", ""].map((day, i) => (
                             <Typography key={i} variant="caption" color="text.secondary" sx={{ fontSize: "0.6rem", height: 14, lineHeight: "14px" }}>
                                 {day}
                             </Typography>
                         ))}
                     </Box>
-                    <Box sx={{ display: "flex", gap: 0.5 }}>
+                    <Box sx={{ display: "flex", gap: 0.5, flex: 1, minWidth: 0 }}>
                         {weeks.map((week, wi) => (
-                            <Box key={wi} sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+                            <Box key={wi} sx={{ display: "flex", flexDirection: "column", gap: 0.5, flex: 1, minWidth: 0 }}>
                                 {week.map((day) => (
                                     <MuiTooltip
                                         key={day.date}
@@ -109,9 +109,9 @@ function ActivityHeatmap({ activities, loading }) {
                                     >
                                         <Box
                                             sx={{
-                                                width: 13,
-                                                height: 13,
-                                                borderRadius: 2,
+                                                width: "100%",
+                                                aspectRatio: "1",
+                                                borderRadius: 1,
                                                 bgcolor: colors[day.intensity],
                                                 cursor: "pointer",
                                                 transition: "transform 0.15s",
