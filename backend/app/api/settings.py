@@ -157,6 +157,9 @@ def change_password(
 ):
     from app.security import verify_password, hash_password
 
+    if current_user.username == "demo":
+        raise HTTPException(status_code=403, detail="The demo account password cannot be changed.")
+
     if not verify_password(password_data.current_password, current_user.hashed_password):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
 

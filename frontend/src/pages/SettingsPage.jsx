@@ -188,6 +188,17 @@ function SettingsPage() {
     const [passwordError, setPasswordError] = useState("");
     const [searchOpen, setSearchOpen] = useState(false);
 
+    const isDemoUser = (() => {
+        try {
+            const token = localStorage.getItem("token");
+            if (!token) return false;
+            const payload = JSON.parse(atob(token.split(".")[1]));
+            return payload.sub === "demo";
+        } catch {
+            return false;
+        }
+    })();
+
     const handleSave = async () => {
         setSaving(true);
         setMessage({ type: "", text: "" });
@@ -514,49 +525,57 @@ function SettingsPage() {
                                 </TextField>
                             </SectionCard>
 
-                            <SectionCard title="Change Password" icon={<LockIcon />} description="Update your account password.">
-                                <Stack spacing={2} sx={{ maxWidth: 400 }}>
-                                    <TextField
-                                        label="Current password"
-                                        type="password"
-                                        size="small"
-                                        fullWidth
-                                        value={passwordData.current}
-                                        onChange={(e) => setPasswordData({ ...passwordData, current: e.target.value })}
-                                        sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
-                                    />
-                                    <TextField
-                                        label="New password"
-                                        type="password"
-                                        size="small"
-                                        fullWidth
-                                        value={passwordData.new}
-                                        onChange={(e) => setPasswordData({ ...passwordData, new: e.target.value })}
-                                        sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
-                                    />
-                                    <TextField
-                                        label="Confirm new password"
-                                        type="password"
-                                        size="small"
-                                        fullWidth
-                                        value={passwordData.confirm}
-                                        onChange={(e) => setPasswordData({ ...passwordData, confirm: e.target.value })}
-                                        sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
-                                    />
-                                    {passwordError && (
-                                        <Typography color="error" variant="body2">{passwordError}</Typography>
-                                    )}
-                                    <Button
-                                        variant="contained"
-                                        size="small"
-                                        onClick={handlePasswordChange}
-                                        disabled={!passwordData.current || !passwordData.new}
-                                        sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600, alignSelf: "flex-start" }}
-                                    >
-                                        Update Password
-                                    </Button>
-                                </Stack>
-                            </SectionCard>
+                            {isDemoUser ? (
+                                <SectionCard title="Change Password" icon={<LockIcon />} description="Update your account password.">
+                                    <Typography variant="body2" color="text.secondary">
+                                        The demo account password cannot be changed.
+                                    </Typography>
+                                </SectionCard>
+                            ) : (
+                                <SectionCard title="Change Password" icon={<LockIcon />} description="Update your account password.">
+                                    <Stack spacing={2} sx={{ maxWidth: 400 }}>
+                                        <TextField
+                                            label="Current password"
+                                            type="password"
+                                            size="small"
+                                            fullWidth
+                                            value={passwordData.current}
+                                            onChange={(e) => setPasswordData({ ...passwordData, current: e.target.value })}
+                                            sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                                        />
+                                        <TextField
+                                            label="New password"
+                                            type="password"
+                                            size="small"
+                                            fullWidth
+                                            value={passwordData.new}
+                                            onChange={(e) => setPasswordData({ ...passwordData, new: e.target.value })}
+                                            sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                                        />
+                                        <TextField
+                                            label="Confirm new password"
+                                            type="password"
+                                            size="small"
+                                            fullWidth
+                                            value={passwordData.confirm}
+                                            onChange={(e) => setPasswordData({ ...passwordData, confirm: e.target.value })}
+                                            sx={{ "& .MuiOutlinedInput-root": { borderRadius: 2 } }}
+                                        />
+                                        {passwordError && (
+                                            <Typography color="error" variant="body2">{passwordError}</Typography>
+                                        )}
+                                        <Button
+                                            variant="contained"
+                                            size="small"
+                                            onClick={handlePasswordChange}
+                                            disabled={!passwordData.current || !passwordData.new}
+                                            sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600, alignSelf: "flex-start" }}
+                                        >
+                                            Update Password
+                                        </Button>
+                                    </Stack>
+                                </SectionCard>
+                            )}
 
                             <Box sx={{ display: "flex", justifyContent: "flex-end", pt: 1 }}>
                                 <Button
