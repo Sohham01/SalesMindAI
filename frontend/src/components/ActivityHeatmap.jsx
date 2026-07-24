@@ -72,25 +72,35 @@ function ActivityHeatmap({ activities, loading }) {
     return (
         <Box sx={{ overflowX: "auto", pb: 1 }}>
             <Box sx={{ width: "100%", minWidth: 0 }}>
-                <Box sx={{ display: "flex", mb: 0.5, pl: 3.5 }}>
-                    {months.map((m) => (
-                        <Typography
-                            key={m.index}
-                            variant="caption"
-                            color="text.secondary"
-                            sx={{
-                                position: "absolute",
-                                ml: `${m.index * 7 * 15 + 14}px`,
-                                fontSize: "0.65rem",
-                                fontWeight: 600,
-                            }}
-                        >
-                            {m.label}
-                        </Typography>
-                    ))}
-                </Box>
                 <Stack direction="row" spacing={0.5} alignItems="flex-start">
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, pt: 1.5, flexShrink: 0 }}>
+                    <Box sx={{ width: 32, flexShrink: 0 }} />
+                    <Box sx={{ display: "flex", gap: 0.5, flex: 1, minWidth: 0, mb: 0.5, position: "relative", height: 16 }}>
+                        {months.map((m, i) => {
+                            const nextIndex = i < months.length - 1 ? months[i + 1].index : weeks.length;
+                            const span = nextIndex - m.index;
+                            return (
+                                <Typography
+                                    key={m.index}
+                                    variant="caption"
+                                    color="text.secondary"
+                                    sx={{
+                                        flex: span,
+                                        fontSize: "0.65rem",
+                                        fontWeight: 600,
+                                        lineHeight: "16px",
+                                        whiteSpace: "nowrap",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                    }}
+                                >
+                                    {m.label}
+                                </Typography>
+                            );
+                        })}
+                    </Box>
+                </Stack>
+                <Stack direction="row" spacing={0.5} alignItems="flex-start">
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, width: 32, flexShrink: 0 }}>
                         {["", "Mon", "", "Wed", "", "Fri", ""].map((day, i) => (
                             <Typography key={i} variant="caption" color="text.secondary" sx={{ fontSize: "0.6rem", height: 14, lineHeight: "14px" }}>
                                 {day}
