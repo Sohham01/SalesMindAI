@@ -1,4 +1,5 @@
 import io
+import re
 import math
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, File, UploadFile
@@ -24,6 +25,66 @@ ALL_COLUMNS = REQUIRED_COLUMNS + OPTIONAL_COLUMNS
 
 VALID_STAGES = ["New", "Lead", "Contacted", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]
 VALID_PRIORITIES = ["Low", "Medium", "High"]
+
+REVENUE_COLUMNS = {
+    "revenue", "deal_value", "deal_amount", "deal_size", "amount", "annual_revenue",
+    "expected_revenue", "contract_value", "potential_revenue", "revenue_amount",
+    "total_revenue", "sales_value", "project_value", "opportunity_value", "value", "price",
+}
+SOURCE_COLUMNS = {"source", "lead_source", "origin", "lead_origin", "channel", "sources"}
+STAGE_COLUMNS = {"lead_status", "stage", "sales_stage", "pipeline_stage", "status"}
+PRIORITY_COLUMNS = {"priority", "priority_level"}
+
+
+def parse_number(value):
+    """Parse a numeric value that may include currency formatting ($, commas, units)."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+            return None
+        return float(value)
+    s = str(value).strip()
+    if not s or s.lower() in ("nan", "none", "null", "-", "—"):
+        return None
+    negative = s.startswith("(") and s.endswith(")")
+    if negative:
+        s = s[1:-1]
+    cleaned = re.sub(r"[^0-9.\-]", "", s)
+    if not cleaned or cleaned in (".", "-", "-."):
+        return None
+    try:
+        val = float(cleaned)
+    except ValueError:
+        return None
+    return -abs(val) if negative else val
+
+
+def normalize_import_columns(df):
+    """Map common/ambiguous column names to the canonical import columns."""
+    renamed = {}
+    targets = {"lead_status": None, "revenue": None, "source": None, "priority": None}
+    for col in df.columns:
+        norm = col.strip().lower()
+        if norm in targets and targets[norm] is None:
+            targets[norm] = col
+    for col in df.columns:
+        norm = col.strip().lower()
+        dest = None
+        if targets["lead_status"] is None and (norm in STAGE_COLUMNS or "stage" in norm or norm == "status"):
+            dest = "lead_status"
+        elif targets["revenue"] is None and (norm in REVENUE_COLUMNS or "revenue" in norm):
+            dest = "revenue"
+        elif targets["source"] is None and (norm in SOURCE_COLUMNS or "source" in norm):
+            dest = "source"
+        elif targets["priority"] is None and (norm in PRIORITY_COLUMNS or "priority" in norm):
+            dest = "priority"
+        if dest and targets[dest] is None:
+            targets[dest] = col
+            renamed[col] = dest
+    return df.rename(columns=renamed)
 
 
 def get_user_customers(db: Session, current_user: User):
@@ -53,12 +114,13 @@ def validate_row(row, row_index, existing_emails):
     if priority and priority not in VALID_PRIORITIES:
         errors.append(f"Invalid priority: {priority}")
 
-    try:
-        revenue = float(row.get("revenue", 0))
-        if revenue < 0:
+    rev_raw = row.get("revenue", 0)
+    if rev_raw is not None and str(rev_raw).strip() not in ("", "nan", "NaN", "none", "None"):
+        parsed_revenue = parse_number(rev_raw)
+        if parsed_revenue is None:
+            errors.append("Invalid revenue value")
+        elif parsed_revenue < 0:
             errors.append("Revenue cannot be negative")
-    except (ValueError, TypeError):
-        errors.append("Invalid revenue value")
 
     return {
         "row": row_index + 1,
@@ -94,12 +156,7 @@ async def import_customers_preview(
 
     df.columns = [c.strip().lower().replace(" ", "_") for c in df.columns]
 
-    column_aliases = {
-        "stage": "lead_status",
-        "deal_value": "revenue",
-        "lead_source": "source",
-    }
-    df = df.rename(columns=column_aliases)
+    df = normalize_import_columns(df)
 
     missing_required = [col for col in REQUIRED_COLUMNS if col not in df.columns]
     if missing_required:
@@ -189,7 +246,7 @@ def import_customers_confirm(
                 source=to_str(data.get("source")),
                 priority=to_str(data.get("priority")) or "Medium",
                 lead_status=to_str(data.get("lead_status")) or "New",
-                revenue=float(sanitize_value(data.get("revenue")) or 0),
+                revenue=parse_number(data.get("revenue")) or 0,
                 user_id=current_user.id,
             )
             db.add(customer)
