@@ -38,7 +38,7 @@ import { useToast } from "../contexts/ToastContext";
 const steps = ["Upload File", "Validate & Preview", "Confirm Import"];
 
 const requiredColumns = ["Name", "Email"];
-const optionalColumns = ["Company", "Phone", "City", "Industry", "Source", "Priority", "Stage", "Revenue", "Amount", "Deal Value"];
+const optionalColumns = ["Company", "Phone", "City", "Industry", "Source", "Priority", "Stage", "Revenue", "Amount", "Deal Value", "Created Date"];
 
 function ImportDialog({ open, onClose, onSuccess }) {
     const { addToast } = useToast();

@@ -2,6 +2,7 @@ import io
 import re
 import math
 import logging
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, File, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 
 REQUIRED_COLUMNS = ["name", "email"]
-OPTIONAL_COLUMNS = ["company", "phone", "city", "industry", "source", "priority", "lead_status", "revenue"]
+OPTIONAL_COLUMNS = ["company", "phone", "city", "industry", "source", "priority", "lead_status", "revenue", "created_at"]
 ALL_COLUMNS = REQUIRED_COLUMNS + OPTIONAL_COLUMNS
 
 VALID_STAGES = ["New", "Lead", "Contacted", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]
@@ -34,6 +35,7 @@ REVENUE_COLUMNS = {
 SOURCE_COLUMNS = {"source", "lead_source", "origin", "lead_origin", "channel", "sources"}
 STAGE_COLUMNS = {"lead_status", "stage", "sales_stage", "pipeline_stage", "status"}
 PRIORITY_COLUMNS = {"priority", "priority_level"}
+DATE_COLUMNS = {"created_at", "created", "created_date", "date_added", "added_on", "signup_date", "signup", "joined", "date"}
 
 
 def parse_number(value):
@@ -62,16 +64,37 @@ def parse_number(value):
     return -abs(val) if negative else val
 
 
+def parse_datetime(value):
+    """Parse a date/time value, returning a UTC-aware datetime or None."""
+    if value is None:
+        return None
+    if isinstance(value, pd.Timestamp):
+        if pd.isna(value):
+            return None
+        return value.to_pydatetime().replace(tzinfo=timezone.utc)
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=timezone.utc)
+    if isinstance(value, (int, float)):
+        return None
+    s = str(value).strip()
+    if not s or s.lower() in ("nan", "none", "null", "-", "—", "n/a", "na"):
+        return None
+    ts = pd.to_datetime(s, errors="coerce")
+    if pd.isna(ts):
+        return None
+    return ts.to_pydatetime().replace(tzinfo=timezone.utc)
+
+
 def normalize_import_columns(df):
     """Map common/ambiguous column names to the canonical import columns."""
     renamed = {}
-    targets = {"lead_status": None, "revenue": None, "source": None, "priority": None}
+    targets = {"lead_status": None, "revenue": None, "source": None, "priority": None, "created_at": None}
     for col in df.columns:
-        norm = col.strip().lower()
+        norm = col.strip().lower().replace(" ", "_").replace("-", "_")
         if norm in targets and targets[norm] is None:
             targets[norm] = col
     for col in df.columns:
-        norm = col.strip().lower()
+        norm = col.strip().lower().replace(" ", "_").replace("-", "_")
         dest = None
         if targets["lead_status"] is None and (norm in STAGE_COLUMNS or "stage" in norm or norm == "status"):
             dest = "lead_status"
@@ -81,6 +104,8 @@ def normalize_import_columns(df):
             dest = "source"
         elif targets["priority"] is None and (norm in PRIORITY_COLUMNS or "priority" in norm):
             dest = "priority"
+        elif targets["created_at"] is None and (norm in DATE_COLUMNS or norm.endswith("created_at")):
+            dest = "created_at"
         if dest and targets[dest] is None:
             targets[dest] = col
             renamed[col] = dest
@@ -121,6 +146,11 @@ def validate_row(row, row_index, existing_emails):
             errors.append("Invalid revenue value")
         elif parsed_revenue < 0:
             errors.append("Revenue cannot be negative")
+
+    created_raw = row.get("created_at")
+    if created_raw is not None and str(created_raw).strip() not in ("", "nan", "NaN", "none", "None"):
+        if parse_datetime(created_raw) is None:
+            warnings.append("Invalid date")
 
     return {
         "row": row_index + 1,
@@ -236,6 +266,8 @@ def import_customers_confirm(
                 s = str(v).strip()
                 return s if s and s.lower() != "none" and s.lower() != "nan" else None
 
+            created = parse_datetime(data.get("created_at"))
+
             customer = Customer(
                 name=str(data.get("name", "")).strip(),
                 email=email,
@@ -249,6 +281,8 @@ def import_customers_confirm(
                 revenue=parse_number(data.get("revenue")) or 0,
                 user_id=current_user.id,
             )
+            if created is not None:
+                customer.created_at = created
             db.add(customer)
             existing_emails.add(email)
             imported += 1
@@ -297,6 +331,7 @@ def export_customers_csv(
             "priority": c.priority or "",
             "lead_status": c.lead_status or "",
             "revenue": c.revenue or 0,
+            "created_at": c.created_at.strftime("%Y-%m-%d") if c.created_at else "",
         })
 
     df = pd.DataFrame(data)
@@ -332,6 +367,7 @@ def export_customers_xlsx(
             "priority": c.priority or "",
             "lead_status": c.lead_status or "",
             "revenue": c.revenue or 0,
+            "created_at": c.created_at.strftime("%Y-%m-%d") if c.created_at else "",
         })
 
     df = pd.DataFrame(data)
@@ -361,6 +397,7 @@ def download_import_template():
             "priority": "High",
             "lead_status": "New",
             "revenue": 5000,
+            "created_at": "2026-07-01",
         }
     ]
 
